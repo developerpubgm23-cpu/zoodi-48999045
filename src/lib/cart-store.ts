@@ -59,9 +59,6 @@ function subscribe(l: Listener) {
 }
 
 // --- Cart ---
-function getCartSnapshot(): CartItem[] {
-  return read<CartItem[]>(CART_KEY, []);
-}
 
 const SSR_CART: CartItem[] = [];
 export function useCart(): CartItem[] {
