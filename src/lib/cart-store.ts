@@ -14,25 +14,44 @@ const FAV_KEY = "zoodi.favs.v1";
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
-const emit = () => listeners.forEach((l) => l());
 
-function read<T>(key: string, fallback: T): T {
-  if (typeof window === "undefined") return fallback;
+let cartCache: CartItem[] = [];
+let favCache: string[] = [];
+let hydrated = false;
+
+function hydrate() {
+  if (hydrated || typeof window === "undefined") return;
   try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
+    const c = window.localStorage.getItem(CART_KEY);
+    if (c) cartCache = JSON.parse(c) as CartItem[];
+    const f = window.localStorage.getItem(FAV_KEY);
+    if (f) favCache = JSON.parse(f) as string[];
   } catch {
-    return fallback;
+    /* ignore */
   }
+  hydrated = true;
 }
 
-function write<T>(key: string, value: T) {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(key, JSON.stringify(value));
+function emit() {
+  listeners.forEach((l) => l());
+}
+
+function persistCart() {
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(CART_KEY, JSON.stringify(cartCache));
+  }
+  emit();
+}
+
+function persistFavs() {
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem(FAV_KEY, JSON.stringify(favCache));
+  }
   emit();
 }
 
 function subscribe(l: Listener) {
+  hydrate();
   listeners.add(l);
   return () => {
     listeners.delete(l);
@@ -48,29 +67,29 @@ const SSR_CART: CartItem[] = [];
 export function useCart(): CartItem[] {
   return useSyncExternalStore(
     subscribe,
-    getCartSnapshot,
+    () => cartCache,
     () => SSR_CART,
   );
 }
 
 export function addToCart(productId: string, quantity = 1) {
-  const items = getCartSnapshot();
-  const existing = items.find((i) => i.productId === productId);
-  const next = existing
-    ? items.map((i) =>
+  hydrate();
+  const existing = cartCache.find((i) => i.productId === productId);
+  cartCache = existing
+    ? cartCache.map((i) =>
         i.productId === productId ? { ...i, quantity: i.quantity + quantity } : i,
       )
-    : [...items, { productId, quantity }];
-  write(CART_KEY, next);
+    : [...cartCache, { productId, quantity }];
+  persistCart();
 }
 
 export function setCartQuantity(productId: string, quantity: number) {
-  const items = getCartSnapshot();
-  const next =
+  hydrate();
+  cartCache =
     quantity <= 0
-      ? items.filter((i) => i.productId !== productId)
-      : items.map((i) => (i.productId === productId ? { ...i, quantity } : i));
-  write(CART_KEY, next);
+      ? cartCache.filter((i) => i.productId !== productId)
+      : cartCache.map((i) => (i.productId === productId ? { ...i, quantity } : i));
+  persistCart();
 }
 
 export function removeFromCart(productId: string) {
@@ -78,31 +97,29 @@ export function removeFromCart(productId: string) {
 }
 
 export function clearCart() {
-  write(CART_KEY, []);
+  cartCache = [];
+  persistCart();
 }
 
 // --- Favorites ---
-function getFavSnapshot(): string[] {
-  return read<string[]>(FAV_KEY, []);
-}
-
 const SSR_FAVS: string[] = [];
 export function useFavorites(): string[] {
   return useSyncExternalStore(
     subscribe,
-    getFavSnapshot,
+    () => favCache,
     () => SSR_FAVS,
   );
 }
 
 export function toggleFavorite(productId: string) {
-  const ids = getFavSnapshot();
-  const next = ids.includes(productId)
-    ? ids.filter((id) => id !== productId)
-    : [...ids, productId];
-  write(FAV_KEY, next);
+  hydrate();
+  favCache = favCache.includes(productId)
+    ? favCache.filter((id) => id !== productId)
+    : [...favCache, productId];
+  persistFavs();
 }
 
 export function isFavorite(productId: string): boolean {
-  return getFavSnapshot().includes(productId);
+  hydrate();
+  return favCache.includes(productId);
 }
