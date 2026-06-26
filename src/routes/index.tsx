@@ -3,15 +3,25 @@ import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { PageShell } from "@/components/zoodi/PageShell";
 import { ProductCard } from "@/components/zoodi/ProductCard";
+import { HeroCarousel } from "@/components/zoodi/HeroCarousel";
 import { Icon } from "@/components/zoodi/Icon";
 import { listProducts } from "@/lib/products.functions";
 import { CATEGORIES, type CategoryId } from "@/lib/products";
+import { useT, type TKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const productsQueryOptions = queryOptions({
   queryKey: ["products", "all"],
   queryFn: () => listProducts({ data: {} }),
 });
+
+const CAT_LABEL_KEYS: Record<CategoryId, TKey> = {
+  all: "cat_all",
+  phones: "cat_phones",
+  laptops: "cat_laptops",
+  accessories: "cat_accessories",
+  audio: "cat_audio",
+};
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -29,12 +39,14 @@ export const Route = createFileRoute("/")({
 
 function HomePage() {
   const { data: products } = useSuspenseQuery(productsQueryOptions);
+  const t = useT();
   const [category, setCategory] = useState<CategoryId>("all");
   const [query, setQuery] = useState("");
 
+  const trimmed = query.trim().toLowerCase();
   const filtered = products.filter((p) => {
     if (category !== "all" && p.category !== category) return false;
-    if (query && !p.title.toLowerCase().includes(query.toLowerCase())) return false;
+    if (trimmed && !p.title.toLowerCase().includes(trimmed)) return false;
     return true;
   });
 
@@ -51,10 +63,13 @@ function HomePage() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Qidiruv..."
+            placeholder={t("search_placeholder")}
             className="font-body-md text-body-md h-12 w-full rounded-xl border border-outline-variant bg-pure-white pl-10 pr-4 shadow-sm transition-colors focus:border-primary focus:outline-none"
           />
         </div>
+
+        {/* Hero banner carousel */}
+        <HeroCarousel />
 
         {/* Categories */}
         <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
@@ -70,7 +85,7 @@ function HomePage() {
                   : "bg-secondary-container text-on-secondary-container",
               )}
             >
-              {c.label}
+              {t(CAT_LABEL_KEYS[c.id])}
             </button>
           ))}
         </div>
@@ -78,17 +93,27 @@ function HomePage() {
         {/* Section header */}
         <div className="flex items-end justify-between">
           <h2 className="font-headline-lg-mobile text-headline-lg-mobile text-on-surface">
-            Tavsiya etilgan
+            {t("recommended")}
           </h2>
           <button type="button" className="font-label-lg text-label-lg text-primary">
-            Barchasi
+            {t("all")}
           </button>
         </div>
 
         {/* Products */}
         {filtered.length === 0 ? (
-          <div className="font-body-md text-body-md py-12 text-center text-on-surface-variant">
-            Mahsulotlar topilmadi
+          <div className="space-y-2 rounded-xl border border-outline-variant bg-pure-white py-12 text-center">
+            <Icon
+              name="search_off"
+              className="text-on-surface-variant"
+              style={{ fontSize: 40 }}
+            />
+            <p className="font-headline-md text-headline-md text-on-surface">
+              {t("no_search_match")}
+            </p>
+            <p className="font-body-md text-body-md text-on-surface-variant">
+              {t("no_search_hint")}
+            </p>
           </div>
         ) : (
           <div className="gap-stack-md grid grid-cols-1">
