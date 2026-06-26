@@ -94,6 +94,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
+      { name: "twitter:title", content: "ZOODI — Marketplace" },
+      { name: "description", content: "Online marketplace which you can buy in China" },
+      { property: "og:description", content: "Online marketplace which you can buy in China" },
+      { name: "twitter:description", content: "Online marketplace which you can buy in China" },
+      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/e63446b0-9cc5-474e-b9d4-2011cda92652" },
+      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/e63446b0-9cc5-474e-b9d4-2011cda92652" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
