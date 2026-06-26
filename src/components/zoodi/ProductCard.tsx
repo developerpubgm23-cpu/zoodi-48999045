@@ -6,6 +6,7 @@ import {
   toggleFavorite,
   useFavorites,
 } from "@/lib/cart-store";
+import { useT } from "@/lib/i18n";
 import type { Product } from "@/lib/products";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,7 @@ const BADGE_LABELS: Record<string, string> = {
 
 export function ProductCard({ product }: { product: Product }) {
   const favs = useFavorites();
+  const t = useT();
   const isFav = favs.includes(product.id);
 
   const imageWrapClass =
@@ -75,7 +77,7 @@ export function ProductCard({ product }: { product: Product }) {
             "absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-pure-white/80 backdrop-blur-sm transition-colors",
             isFav ? "text-error" : "text-on-surface-variant hover:text-error",
           )}
-          aria-label="Sevimlilarga qo'shish"
+          aria-label="Favorite"
         >
           <Icon name="favorite" filled={isFav} />
         </button>
@@ -95,14 +97,14 @@ export function ProductCard({ product }: { product: Product }) {
             onClick={() => addToCart(product.id)}
             className="font-label-lg text-label-lg h-10 flex-1 rounded-xl bg-secondary-container text-primary transition-transform active:scale-95"
           >
-            Savatga
+            {t("add_to_cart")}
           </button>
           <Link
-            to="/product/$id"
-            params={{ id: product.id }}
+            to="/checkout"
+            search={{ productId: product.id }}
             className="font-label-lg text-label-lg flex h-10 flex-[1.5] items-center justify-center rounded-xl bg-primary-container text-on-primary transition-transform active:scale-95"
           >
-            Sotib olish
+            {t("buy_now")}
           </Link>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { PageShell } from "@/components/zoodi/PageShell";
@@ -10,6 +10,7 @@ import {
   toggleFavorite,
   useFavorites,
 } from "@/lib/cart-store";
+import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const productQuery = (id: string) =>
@@ -63,6 +64,7 @@ function ProductDetail() {
   const { id } = Route.useParams();
   const { data: product } = useSuspenseQuery(productQuery(id));
   const favs = useFavorites();
+  const t = useT();
   const [activeIdx, setActiveIdx] = useState(0);
   const carouselRef = useRef<HTMLDivElement>(null);
 
@@ -71,7 +73,6 @@ function ProductDetail() {
 
   return (
     <PageShell topVariant="back" topTitle="ZOODI" bottomPad="nav-action">
-      {/* Carousel */}
       <section className="relative overflow-hidden bg-pure-white">
         <div
           ref={carouselRef}
@@ -83,15 +84,8 @@ function ProductDetail() {
           }}
         >
           {product.images.map((src, i) => (
-            <div
-              key={i}
-              className="flex w-full shrink-0 snap-center items-center justify-center p-4"
-            >
-              <img
-                src={src}
-                alt={`${product.title} ${i + 1}`}
-                className="h-full w-full rounded-xl object-contain"
-              />
+            <div key={i} className="flex w-full shrink-0 snap-center items-center justify-center p-4">
+              <img src={src} alt={`${product.title} ${i + 1}`} className="h-full w-full rounded-xl object-contain" />
             </div>
           ))}
         </div>
@@ -113,23 +107,22 @@ function ProductDetail() {
             "absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-pure-white/90 shadow-lg transition-all active:scale-90",
             isFav ? "text-error" : "text-on-surface-variant",
           )}
-          aria-label="Sevimlilar"
+          aria-label="Favorite"
         >
           <Icon name="favorite" filled={isFav} />
         </button>
       </section>
 
-      {/* Details */}
       <section className="space-y-stack-lg px-margin-main pt-stack-lg">
         <div className="space-y-stack-sm">
           <div className="flex items-center gap-2">
             {product.badges?.includes("new") && (
               <span className="font-label-sm text-label-sm rounded-lg bg-secondary-container px-2 py-1 text-on-secondary-container">
-                Yangi
+                {t("new_label")}
               </span>
             )}
             <span className="font-label-sm text-label-sm rounded-lg bg-surface-container-high px-2 py-1 text-on-surface-variant">
-              Kafolatli
+              {t("warranty")}
             </span>
           </div>
           <h1 className="font-headline-lg-mobile text-headline-lg-mobile text-on-surface">
@@ -147,40 +140,31 @@ function ProductDetail() {
           </div>
         </div>
 
-        {/* Info bento */}
         <div className="gap-gutter-grid grid grid-cols-2">
           <div className="flex flex-col gap-2 rounded-xl border border-outline-variant bg-pure-white p-4">
             <Icon name="local_shipping" className="text-primary" />
             <div>
-              <p className="font-label-lg text-label-lg text-on-surface">Yetkazib berish</p>
-              <p className="font-body-md text-body-md text-on-surface-variant">
-                Bugun, 0 so'm
-              </p>
+              <p className="font-label-lg text-label-lg text-on-surface">{t("delivery")}</p>
+              <p className="font-body-md text-body-md text-on-surface-variant">{t("today_free")}</p>
             </div>
           </div>
           <div className="flex flex-col gap-2 rounded-xl border border-outline-variant bg-pure-white p-4">
             <Icon name="location_on" className="text-primary" />
             <div>
-              <p className="font-label-lg text-label-lg text-on-surface">Toshkent</p>
-              <p className="font-body-md text-body-md text-on-surface-variant">
-                Do'kondan olib ketish
-              </p>
+              <p className="font-label-lg text-label-lg text-on-surface">{t("tashkent")}</p>
+              <p className="font-body-md text-body-md text-on-surface-variant">{t("pickup")}</p>
             </div>
           </div>
         </div>
 
-        {/* Specs */}
         <div className="overflow-hidden rounded-xl border border-outline-variant bg-pure-white">
           <div className="flex items-center justify-between border-b border-surface-variant p-4">
-            <h2 className="font-headline-md text-headline-md">Xususiyatlari</h2>
-            <button className="font-label-lg text-label-lg text-primary">Barchasi</button>
+            <h2 className="font-headline-md text-headline-md">{t("specs")}</h2>
           </div>
           <div className="space-y-4 p-4">
             {product.specs.map((s) => (
               <div key={s.label} className="flex items-center justify-between">
-                <span className="font-body-md text-body-md text-on-surface-variant">
-                  {s.label}
-                </span>
+                <span className="font-body-md text-body-md text-on-surface-variant">{s.label}</span>
                 <span
                   className={cn(
                     "font-body-md text-body-md",
@@ -194,35 +178,31 @@ function ProductDetail() {
           </div>
         </div>
 
-        {/* Description */}
         <div className="space-y-stack-sm">
-          <h2 className="font-headline-md text-headline-md">Tavsif</h2>
+          <h2 className="font-headline-md text-headline-md">{t("description")}</h2>
           <p className="font-body-md text-body-md leading-relaxed text-on-surface-variant">
             {product.description}
           </p>
         </div>
 
-        {/* Seller */}
         <div className="flex items-center gap-4 rounded-xl bg-surface-container-low p-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-container font-bold text-on-primary-container">
             Z
           </div>
           <div className="flex-1">
-            <p className="font-label-lg text-label-lg text-on-surface">
-              ZOODI Official Store
-            </p>
+            <p className="font-label-lg text-label-lg text-on-surface">ZOODI Official Store</p>
             <p className="font-label-sm text-label-sm text-on-surface-variant">
-              {product.rating} yulduzcha • {product.reviews.toLocaleString("ru-RU")} sotuvlar
+              {product.rating} {t("stars")} • {product.reviews.toLocaleString("ru-RU")} {t("sales")}
             </p>
           </div>
           <button className="font-label-sm text-label-sm rounded-full border border-outline-variant bg-pure-white px-4 py-2 text-primary">
-            Follow
+            {t("follow")}
           </button>
         </div>
       </section>
 
-      {/* Sticky purchase bar */}
-      <div className="fixed bottom-16 left-0 z-[55] flex w-full max-w-[480px] gap-4 border-t border-surface-variant bg-pure-white/80 p-4 backdrop-blur-xl"
+      <div
+        className="fixed bottom-16 left-0 z-[55] flex w-full max-w-[480px] gap-4 border-t border-surface-variant bg-pure-white/80 p-4 backdrop-blur-xl"
         style={{ left: "50%", transform: "translateX(-50%)" }}
       >
         <button
@@ -231,18 +211,16 @@ function ProductDetail() {
           className="font-label-lg text-label-lg flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-secondary-container text-primary transition-all active:scale-95"
         >
           <Icon name="shopping_cart" />
-          Savatga
+          {t("add_to_cart")}
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            addToCart(product.id);
-          }}
+        <Link
+          to="/checkout"
+          search={{ productId: product.id }}
           className="font-label-lg text-label-lg flex h-12 flex-[1.5] items-center justify-center rounded-xl bg-primary text-on-primary shadow-lg transition-all active:scale-95"
           style={{ boxShadow: "0 10px 30px -10px oklch(0.42 0.27 295 / 0.4)" }}
         >
-          Sotib olish
-        </button>
+          {t("buy_now")}
+        </Link>
       </div>
     </PageShell>
   );
