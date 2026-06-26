@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
 import { PageShell } from "@/components/zoodi/PageShell";
 import { Icon } from "@/components/zoodi/Icon";
 import { formatSom } from "@/lib/format";
@@ -9,6 +8,7 @@ import {
   useCart,
 } from "@/lib/cart-store";
 import { PRODUCTS } from "@/lib/products";
+import { useT } from "@/lib/i18n";
 
 export const Route = createFileRoute("/cart")({
   head: () => ({ meta: [{ title: "Savat — ZOODI" }] }),
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/cart")({
 
 function CartPage() {
   const cart = useCart();
-  const [checkingOut, setCheckingOut] = useState(false);
+  const t = useT();
 
   const items = cart
     .map((c) => {
@@ -29,23 +29,15 @@ function CartPage() {
   const subtotal = items.reduce((s, i) => s + i.product.price * i.quantity, 0);
   const count = items.reduce((s, i) => s + i.quantity, 0);
 
-  const checkout = () => {
-    setCheckingOut(true);
-    setTimeout(() => {
-      alert("Telegram Payments interfeysiga o'tilmoqda...");
-      setCheckingOut(false);
-    }, 1500);
-  };
-
   return (
     <PageShell bottomPad="nav-action">
       <div className="space-y-stack-lg px-margin-main py-stack-md">
         <section>
           <h1 className="font-headline-lg-mobile text-headline-lg-mobile text-on-surface">
-            Savat
+            {t("cart")}
           </h1>
           <p className="font-body-md text-body-md text-on-surface-variant">
-            {count} ta mahsulot tanlandi
+            {count} {t("items_selected")}
           </p>
         </section>
 
@@ -56,12 +48,12 @@ function CartPage() {
               className="text-on-surface-variant"
               style={{ fontSize: 48 }}
             />
-            <p className="text-on-surface-variant">Savat bo'sh</p>
+            <p className="text-on-surface-variant">{t("empty_cart")}</p>
             <Link
               to="/"
               className="inline-block rounded-xl bg-primary px-4 py-2 text-on-primary"
             >
-              Xaridni boshlash
+              {t("start_shopping")}
             </Link>
           </div>
         ) : (
@@ -93,7 +85,7 @@ function CartPage() {
                           type="button"
                           onClick={() => removeFromCart(product.id)}
                           className="text-on-surface-variant transition-colors hover:text-error"
-                          aria-label="O'chirish"
+                          aria-label={t("delete")}
                         >
                           <Icon name="delete" />
                         </button>
@@ -108,7 +100,7 @@ function CartPage() {
                           type="button"
                           onClick={() => setCartQuantity(product.id, quantity - 1)}
                           className="flex h-8 w-8 items-center justify-center text-primary"
-                          aria-label="Kamaytirish"
+                          aria-label="-"
                         >
                           <Icon name="remove" />
                         </button>
@@ -117,7 +109,7 @@ function CartPage() {
                           type="button"
                           onClick={() => setCartQuantity(product.id, quantity + 1)}
                           className="flex h-8 w-8 items-center justify-center text-primary"
-                          aria-label="Oshirish"
+                          aria-label="+"
                         >
                           <Icon name="add" />
                         </button>
@@ -132,7 +124,7 @@ function CartPage() {
               <div className="mb-3 flex items-center gap-3">
                 <Icon name="local_shipping" className="text-primary" />
                 <span className="font-label-lg text-label-lg text-on-surface">
-                  Yetkazib berish
+                  {t("delivery")}
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -143,23 +135,23 @@ function CartPage() {
                     style={{ fontSize: 16 }}
                   />
                   <p className="font-body-md text-body-md text-on-surface">
-                    Toshkent, Shayxontohur tumani
+                    {t("tashkent")}
                   </p>
                 </div>
                 <button className="font-label-sm text-label-sm font-bold text-primary">
-                  O'zgartirish
+                  {t("change")}
                 </button>
               </div>
             </section>
 
             <section className="item-card-shadow space-y-4 rounded-xl bg-pure-white p-5">
               <h2 className="font-headline-md text-headline-md text-on-surface">
-                Buyurtma tafsilotlari
+                {t("order_details")}
               </h2>
               <div className="space-y-2 border-b border-surface-variant pb-4">
                 <div className="flex justify-between">
                   <span className="font-body-md text-body-md text-on-surface-variant">
-                    Mahsulotlar ({count})
+                    {t("products")} ({count})
                   </span>
                   <span className="font-body-md text-body-md text-on-surface">
                     {formatSom(subtotal)}
@@ -167,13 +159,13 @@ function CartPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="font-body-md text-body-md text-on-surface-variant">
-                    Yetkazib berish
+                    {t("delivery")}
                   </span>
-                  <span className="font-body-md text-body-md text-primary">Bepul</span>
+                  <span className="font-body-md text-body-md text-primary">{t("free")}</span>
                 </div>
               </div>
               <div className="flex items-end justify-between">
-                <span className="font-headline-md text-headline-md text-on-surface">Jami</span>
+                <span className="font-headline-md text-headline-md text-on-surface">{t("total")}</span>
                 <span className="font-headline-lg-mobile text-headline-lg-mobile text-primary">
                   {formatSom(subtotal)}
                 </span>
@@ -185,42 +177,13 @@ function CartPage() {
 
       {items.length > 0 && (
         <div className="glass fixed bottom-16 left-1/2 z-[55] w-full max-w-[480px] -translate-x-1/2 border-t border-surface-variant p-4">
-          <button
-            type="button"
-            onClick={checkout}
-            disabled={checkingOut}
-            className="text-body-lg flex w-full items-center justify-center gap-3 rounded-xl bg-primary-container py-4 font-bold text-on-primary shadow-lg transition-all hover:opacity-90 active:scale-95 disabled:opacity-70"
+          <Link
+            to="/checkout"
+            className="text-body-lg flex w-full items-center justify-center gap-3 rounded-xl bg-primary py-4 font-bold text-on-primary shadow-lg transition-all hover:opacity-90 active:scale-95"
           >
-            {checkingOut ? (
-              <>
-                <svg
-                  className="h-5 w-5 animate-spin"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  />
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                  />
-                </svg>
-                <span>Yuklanmoqda...</span>
-              </>
-            ) : (
-              <>
-                <span>To'lovga o'tish</span>
-                <Icon name="arrow_forward" />
-              </>
-            )}
-          </button>
+            <span>{t("proceed_to_checkout")}</span>
+            <Icon name="arrow_forward" />
+          </Link>
         </div>
       )}
     </PageShell>

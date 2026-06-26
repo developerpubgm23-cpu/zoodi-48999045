@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageShell } from "@/components/zoodi/PageShell";
 import { Icon } from "@/components/zoodi/Icon";
-import { CATEGORIES, PRODUCTS } from "@/lib/products";
+import { CATEGORIES, PRODUCTS, type CategoryId } from "@/lib/products";
+import { useT, type TKey } from "@/lib/i18n";
 
 const CATEGORY_ICONS: Record<string, string> = {
   all: "grid_view",
@@ -11,17 +12,26 @@ const CATEGORY_ICONS: Record<string, string> = {
   audio: "headphones",
 };
 
+const CAT_LABEL_KEYS: Record<CategoryId, TKey> = {
+  all: "cat_all",
+  phones: "cat_phones",
+  laptops: "cat_laptops",
+  accessories: "cat_accessories",
+  audio: "cat_audio",
+};
+
 export const Route = createFileRoute("/categories")({
   head: () => ({ meta: [{ title: "Kategoriyalar — ZOODI" }] }),
   component: CategoriesPage,
 });
 
 function CategoriesPage() {
+  const t = useT();
   return (
     <PageShell>
       <div className="space-y-stack-lg px-margin-main pt-stack-md">
         <h1 className="font-headline-lg-mobile text-headline-lg-mobile text-on-surface">
-          Kategoriyalar
+          {t("categories")}
         </h1>
         <div className="gap-stack-md grid grid-cols-2">
           {CATEGORIES.filter((c) => c.id !== "all").map((c) => {
@@ -37,10 +47,10 @@ function CategoriesPage() {
                 </div>
                 <div>
                   <p className="font-label-lg text-label-lg text-on-surface">
-                    {c.label}
+                    {t(CAT_LABEL_KEYS[c.id])}
                   </p>
                   <p className="font-label-sm text-label-sm text-on-surface-variant">
-                    {count} ta mahsulot
+                    {count} {t("products_count")}
                   </p>
                 </div>
               </Link>

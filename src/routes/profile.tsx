@@ -3,6 +3,8 @@ import { useState } from "react";
 import { PageShell } from "@/components/zoodi/PageShell";
 import { Icon } from "@/components/zoodi/Icon";
 import { formatSom } from "@/lib/format";
+import { useT, type TKey, setLang, useLang, type Lang } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 type OrderStatus = "pending" | "shipped" | "delivered";
 
@@ -41,10 +43,10 @@ const ORDERS: Order[] = [
   },
 ];
 
-const STATUS_LABEL: Record<OrderStatus, string> = {
-  pending: "Pending Payment",
-  shipped: "In Transit",
-  delivered: "Delivered",
+const STATUS_LABEL_KEYS: Record<OrderStatus, TKey> = {
+  pending: "pending_payment",
+  shipped: "in_transit",
+  delivered: "delivered_label",
 };
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
@@ -53,24 +55,29 @@ const STATUS_CLASS: Record<OrderStatus, string> = {
   delivered: "bg-primary-fixed text-primary",
 };
 
-const SETTINGS = [
-  { icon: "payments", label: "Payout Methods" },
-  { icon: "inventory_2", label: "My Listings" },
-  { icon: "support_agent", label: "Support" },
-  { icon: "logout", label: "Log Out" },
-];
-
 export const Route = createFileRoute("/profile")({
   head: () => ({ meta: [{ title: "Profil — ZOODI" }] }),
   component: ProfilePage,
 });
 
+type SheetKind = null | "ai" | "settings";
+
 function ProfilePage() {
+  const t = useT();
   const [tab, setTab] = useState<OrderStatus>("pending");
-  const tabs: { id: OrderStatus; label: string; count: number }[] = [
-    { id: "pending", label: "Pending", count: 4 },
-    { id: "shipped", label: "Shipped", count: 12 },
-    { id: "delivered", label: "Delivered", count: 85 },
+  const [sheet, setSheet] = useState<SheetKind>(null);
+  const tabs: { id: OrderStatus; labelKey: TKey; count: number }[] = [
+    { id: "pending", labelKey: "pending", count: 4 },
+    { id: "shipped", labelKey: "shipped", count: 12 },
+    { id: "delivered", labelKey: "delivered", count: 85 },
+  ];
+
+  const settings: { id: SheetKind | "noop"; icon: string; labelKey: TKey }[] = [
+    { id: "noop", icon: "payments", labelKey: "payout_methods" },
+    { id: "noop", icon: "inventory_2", labelKey: "my_listings" },
+    { id: "ai", icon: "smart_toy", labelKey: "ai_support" },
+    { id: "settings", icon: "settings", labelKey: "settings" },
+    { id: "noop", icon: "logout", labelKey: "log_out" },
   ];
 
   return (
@@ -92,16 +99,17 @@ function ProfilePage() {
                 Alex Johnston
               </h1>
               <p className="font-label-sm text-label-sm text-on-surface-variant">
-                Dropshipper ID: #77420
+                {t("dropshipper_id")}: #77420
               </p>
               <div className="text-label-sm font-label-lg mt-2 inline-flex items-center rounded-full bg-primary-fixed px-3 py-1 text-primary">
-                Premium Seller
+                {t("premium_seller")}
               </div>
             </div>
             <button
               type="button"
+              onClick={() => setSheet("settings")}
               className="rounded-full p-2 transition-colors hover:bg-surface-container"
-              aria-label="Sozlamalar"
+              aria-label={t("settings")}
             >
               <Icon name="settings" className="text-on-surface-variant" />
             </button>
@@ -113,7 +121,7 @@ function ProfilePage() {
         <div className="gap-stack-sm grid grid-cols-2">
           <div className="flex flex-col justify-between rounded-xl border border-outline-variant bg-pure-white p-4 shadow-sm">
             <span className="font-label-sm text-label-sm text-on-surface-variant">
-              Total Earnings
+              {t("total_earnings")}
             </span>
             <span className="font-headline-md text-headline-md mt-1 text-primary">
               {formatSom(24_500_000)}
@@ -121,7 +129,7 @@ function ProfilePage() {
           </div>
           <div className="flex flex-col justify-between rounded-xl border border-outline-variant bg-pure-white p-4 shadow-sm">
             <span className="font-label-sm text-label-sm text-on-surface-variant">
-              Monthly ROI
+              {t("monthly_roi")}
             </span>
             <span className="font-headline-md text-headline-md mt-1 text-tertiary">
               +12.4%
@@ -129,27 +137,52 @@ function ProfilePage() {
           </div>
         </div>
 
+        {/* Quick actions */}
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => setSheet("ai")}
+            className="flex items-center gap-3 rounded-xl border border-outline-variant bg-pure-white p-4 shadow-sm transition-transform active:scale-95"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-fixed text-primary">
+              <Icon name="smart_toy" />
+            </div>
+            <span className="font-label-lg text-label-lg text-on-surface">{t("ai_support")}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSheet("settings")}
+            className="flex items-center gap-3 rounded-xl border border-outline-variant bg-pure-white p-4 shadow-sm transition-transform active:scale-95"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-fixed text-primary">
+              <Icon name="settings" />
+            </div>
+            <span className="font-label-lg text-label-lg text-on-surface">{t("settings")}</span>
+          </button>
+        </div>
+
         {/* Orders */}
         <section>
           <div className="mb-stack-sm flex items-center justify-between px-1">
-            <h2 className="font-headline-md text-headline-md">My Orders</h2>
+            <h2 className="font-headline-md text-headline-md">{t("my_orders")}</h2>
             <button className="font-label-lg text-label-lg text-primary hover:underline">
-              View All
+              {t("view_all")}
             </button>
           </div>
           <div className="no-scrollbar flex gap-2 overflow-x-auto pb-2">
-            {tabs.map((t) => (
+            {tabs.map((tb) => (
               <button
-                key={t.id}
+                key={tb.id}
                 type="button"
-                onClick={() => setTab(t.id)}
-                className={`font-label-lg text-label-lg whitespace-nowrap rounded-full px-5 py-2.5 transition-transform active:scale-95 ${
-                  tab === t.id
+                onClick={() => setTab(tb.id)}
+                className={cn(
+                  "font-label-lg text-label-lg whitespace-nowrap rounded-full px-5 py-2.5 transition-transform active:scale-95",
+                  tab === tb.id
                     ? "bg-primary text-on-primary"
-                    : "bg-surface-container-high text-on-surface"
-                }`}
+                    : "bg-surface-container-high text-on-surface",
+                )}
               >
-                {t.label} ({t.count})
+                {t(tb.labelKey)} ({tb.count})
               </button>
             ))}
           </div>
@@ -163,25 +196,24 @@ function ProfilePage() {
                 <div className="mb-3 flex items-start justify-between border-b border-surface-variant pb-3">
                   <div>
                     <p className="font-label-lg text-label-lg text-on-surface">
-                      Order #{order.id}
+                      {t("order")} #{order.id}
                     </p>
                     <p className="font-label-sm text-label-sm text-on-surface-variant">
                       {order.date}
                     </p>
                   </div>
                   <span
-                    className={`text-label-sm font-label-lg rounded-full px-3 py-1 ${STATUS_CLASS[order.status]}`}
+                    className={cn(
+                      "text-label-sm font-label-lg rounded-full px-3 py-1",
+                      STATUS_CLASS[order.status],
+                    )}
                   >
-                    {STATUS_LABEL[order.status]}
+                    {t(STATUS_LABEL_KEYS[order.status])}
                   </span>
                 </div>
                 <div className="flex gap-4">
                   <div className="h-20 w-20 overflow-hidden rounded-lg border border-outline-variant bg-surface-container-low">
-                    <img
-                      src={order.product.image}
-                      alt={order.product.title}
-                      className="h-full w-full object-cover"
-                    />
+                    <img src={order.product.image} alt={order.product.title} className="h-full w-full object-cover" />
                   </div>
                   <div className="flex flex-1 flex-col justify-between">
                     <div>
@@ -194,26 +226,18 @@ function ProfilePage() {
                     </div>
                     <div className="flex justify-end gap-2">
                       {order.status === "pending" && (
-                        <>
-                          <button className="font-label-lg text-label-lg rounded-lg border border-primary px-4 py-1.5 text-primary transition-colors hover:bg-primary-fixed">
-                            Details
-                          </button>
-                          <button className="font-label-lg text-label-lg rounded-lg bg-primary px-4 py-1.5 text-on-primary shadow-sm transition-all hover:opacity-90 active:scale-95">
-                            Pay Now
-                          </button>
-                        </>
+                        <button className="font-label-lg text-label-lg rounded-lg bg-primary px-4 py-1.5 text-on-primary shadow-sm transition-all hover:opacity-90 active:scale-95">
+                          {t("pay_now")}
+                        </button>
                       )}
                       {order.status === "shipped" && (
                         <div className="flex w-full items-center justify-between">
                           <span className="font-label-sm text-label-sm flex items-center gap-1 text-on-surface-variant">
-                            <Icon
-                              name="local_shipping"
-                              style={{ fontSize: 16 }}
-                            />
+                            <Icon name="local_shipping" style={{ fontSize: 16 }} />
                             {order.meta}
                           </span>
                           <button className="font-label-lg text-label-lg rounded-lg bg-surface-container-high px-4 py-1.5 text-on-surface transition-colors hover:bg-surface-container-highest">
-                            Track
+                            {t("track")}
                           </button>
                         </div>
                       )}
@@ -224,27 +248,28 @@ function ProfilePage() {
             ))}
             {ORDERS.filter((o) => o.status === tab).length === 0 && (
               <div className="rounded-xl border border-outline-variant bg-pure-white p-8 text-center text-on-surface-variant">
-                Bu yerda hozircha buyurtma yo'q
+                {t("no_orders")}
               </div>
             )}
           </div>
         </section>
 
-        {/* Settings */}
+        {/* Settings list */}
         <section className="space-y-stack-sm">
-          <h2 className="font-headline-md text-headline-md px-1">Settings & Tools</h2>
+          <h2 className="font-headline-md text-headline-md px-1">{t("settings_tools")}</h2>
           <div className="divide-y divide-surface-variant overflow-hidden rounded-xl border border-outline-variant bg-pure-white shadow-sm">
-            {SETTINGS.map((s) => (
+            {settings.map((s) => (
               <button
-                key={s.label}
+                key={s.labelKey}
                 type="button"
+                onClick={() => s.id === "ai" || s.id === "settings" ? setSheet(s.id) : undefined}
                 className="group flex w-full items-center justify-between p-4 transition-colors hover:bg-surface-container-low"
               >
                 <div className="flex items-center gap-3">
                   <div className="rounded-lg bg-primary-fixed p-2 text-primary transition-transform group-hover:scale-110">
                     <Icon name={s.icon} />
                   </div>
-                  <span className="font-body-lg text-body-lg">{s.label}</span>
+                  <span className="font-body-lg text-body-lg">{t(s.labelKey)}</span>
                 </div>
                 <Icon name="chevron_right" className="text-outline" />
               </button>
@@ -252,6 +277,181 @@ function ProfilePage() {
           </div>
         </section>
       </div>
+
+      {sheet && <BottomSheet onClose={() => setSheet(null)}>
+        {sheet === "ai" ? <AISupportPanel onClose={() => setSheet(null)} /> : <SettingsPanel onClose={() => setSheet(null)} />}
+      </BottomSheet>}
     </PageShell>
+  );
+}
+
+function BottomSheet({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end justify-center">
+      <button
+        type="button"
+        aria-label="Close"
+        onClick={onClose}
+        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+      />
+      <div className="relative w-full max-w-[480px] animate-in slide-in-from-bottom rounded-t-2xl border-t border-outline-variant bg-pure-white shadow-2xl">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function SettingsPanel({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const lang = useLang();
+  const [dark, setDark] = useState(false);
+  const [notif, setNotif] = useState(true);
+
+  const langs: { code: Lang; label: string }[] = [
+    { code: "uz", label: "O'zbek" },
+    { code: "ru", label: "Русский" },
+    { code: "en", label: "English" },
+  ];
+
+  return (
+    <div className="space-y-stack-md p-5 pb-8">
+      <div className="flex items-center justify-between">
+        <h2 className="font-headline-md text-headline-md text-on-surface">{t("settings")}</h2>
+        <button type="button" onClick={onClose} aria-label={t("close")} className="rounded-full p-2 hover:bg-surface-container">
+          <Icon name="close" />
+        </button>
+      </div>
+
+      <div className="space-y-2">
+        <p className="font-label-lg text-label-lg text-on-surface-variant">{t("language")}</p>
+        <div className="grid grid-cols-3 gap-2">
+          {langs.map((l) => (
+            <button
+              key={l.code}
+              type="button"
+              onClick={() => setLang(l.code)}
+              className={cn(
+                "rounded-xl border px-3 py-3 text-sm font-semibold transition-colors active:scale-95",
+                lang === l.code
+                  ? "border-primary bg-primary text-on-primary"
+                  : "border-outline-variant bg-surface-container-low text-on-surface",
+              )}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <ToggleRow icon="dark_mode" label={t("dark_mode")} value={dark} onChange={setDark} />
+      <ToggleRow icon="notifications" label={t("notifications")} value={notif} onChange={setNotif} />
+
+      <button
+        type="button"
+        onClick={onClose}
+        className="w-full rounded-xl bg-primary py-3 font-bold text-on-primary active:scale-95"
+      >
+        {t("save")}
+      </button>
+    </div>
+  );
+}
+
+function ToggleRow({ icon, label, value, onChange }: { icon: string; label: string; value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex items-center justify-between rounded-xl border border-outline-variant bg-surface-container-low p-3">
+      <div className="flex items-center gap-3">
+        <div className="rounded-lg bg-primary-fixed p-2 text-primary">
+          <Icon name={icon} />
+        </div>
+        <span className="font-body-lg text-body-lg text-on-surface">{label}</span>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={value}
+        onClick={() => onChange(!value)}
+        className={cn(
+          "relative h-7 w-12 rounded-full transition-colors",
+          value ? "bg-primary" : "bg-outline-variant",
+        )}
+      >
+        <span
+          className={cn(
+            "absolute top-0.5 h-6 w-6 rounded-full bg-white shadow-md transition-all",
+            value ? "left-5" : "left-0.5",
+          )}
+        />
+      </button>
+    </div>
+  );
+}
+
+interface Message { role: "user" | "ai"; text: string }
+
+function AISupportPanel({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const [messages, setMessages] = useState<Message[]>([{ role: "ai", text: t("ai_greeting") }]);
+  const [input, setInput] = useState("");
+
+  const send = () => {
+    const trimmed = input.trim();
+    if (!trimmed) return;
+    setMessages((m) => [...m, { role: "user", text: trimmed }, { role: "ai", text: t("ai_canned") }]);
+    setInput("");
+  };
+
+  return (
+    <div className="flex h-[70vh] flex-col">
+      <div className="flex items-center justify-between border-b border-outline-variant p-4">
+        <div className="flex items-center gap-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-fixed text-primary">
+            <Icon name="smart_toy" />
+          </div>
+          <h2 className="font-headline-md text-headline-md text-on-surface">{t("ai_support")}</h2>
+        </div>
+        <button type="button" onClick={onClose} aria-label={t("close")} className="rounded-full p-2 hover:bg-surface-container">
+          <Icon name="close" />
+        </button>
+      </div>
+
+      <div className="flex-1 space-y-3 overflow-y-auto bg-surface-alt p-4">
+        {messages.map((m, i) => (
+          <div key={i} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
+            <div
+              className={cn(
+                "max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-sm",
+                m.role === "user"
+                  ? "rounded-br-sm bg-primary text-on-primary"
+                  : "rounded-bl-sm bg-pure-white text-on-surface",
+              )}
+            >
+              {m.text}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex items-center gap-2 border-t border-outline-variant p-3">
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") send();
+          }}
+          maxLength={500}
+          placeholder={t("ai_placeholder")}
+          className="font-body-md text-body-md h-11 flex-1 rounded-full border border-outline-variant bg-surface-container-low px-4 focus:border-primary focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={send}
+          aria-label={t("send")}
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-on-primary shadow-md active:scale-95"
+        >
+          <Icon name="send" />
+        </button>
+      </div>
+    </div>
   );
 }
