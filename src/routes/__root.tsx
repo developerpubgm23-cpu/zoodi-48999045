@@ -118,6 +118,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap",
       },
     ],
+    scripts: [
+      { src: "https://telegram.org/js/telegram-web-app.js", async: true },
+    ],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -141,6 +144,20 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  useEffect(() => {
+    // Initialize Telegram WebApp after script loads
+    import("../lib/telegram").then(({ initTelegram }) => {
+      const tryInit = () => {
+        if (typeof window !== "undefined" && window.Telegram?.WebApp) {
+          initTelegram();
+        } else {
+          setTimeout(tryInit, 100);
+        }
+      };
+      tryInit();
+    });
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -1,58 +1,33 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { PageShell } from "@/components/zoodi/PageShell";
 import { Icon } from "@/components/zoodi/Icon";
 import { formatSom } from "@/lib/format";
 import { useT, type TKey, setLang, useLang, type Lang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-
-type OrderStatus = "pending" | "shipped" | "delivered";
-
-interface Order {
-  id: string;
-  date: string;
-  status: OrderStatus;
-  product: { title: string; image: string };
-  price: number;
-  meta?: string;
-}
-
-const ORDERS: Order[] = [
-  {
-    id: "DZ-9901",
-    date: "Bugun, 14:20",
-    status: "pending",
-    product: {
-      title: "iPhone 15 Pro 256GB Titanium",
-      image:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuDbSsmjpW0fce-WeKCTQ_C3nrYQ9SiA29GxhxkueRvYv4f_O8otT_hc7vZE3pfenHEk9DkYP39WZZIULu2i0Hf0TUN-3r_l74vPmR2n3e6Su7jXZLD25fYEj3NVGVG0Ut7dPHOoN1G2CLx-LRqHS4eSXYZZmQ48bA8MPAxIB6ilTA_DLx0bYQacgIRM7dfEm6PZJ9W5UPpNmAeFpCPScc_G51apWxJG15U5B6iN7ZE-ZqIBffoJZOCoY8DgFLlXjHDi1H3WG1XSNsQZ",
-    },
-    price: 12_400_000,
-  },
-  {
-    id: "DZ-9844",
-    date: "Oct 24, 2023",
-    status: "shipped",
-    product: {
-      title: "Premium Wireless Headphones V2",
-      image:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuDXxAiJoSUDqcr1oUbtmS22Zo3Gy9g9Z-6XFv4YcrK4dQmF4EGOR2G0cH0HlI9G-b2gpDTbLqyboCXO_jTzcwxTlyUJAIZKuirY5VgAt3Js9vVQnMIml85UrHlwC-Xep1V1cHdtTr-Phc4qX_Dd11pEb0UX9YVTN4HQTAwkOGDRSXqBatWScemhu_2zTg5X3z1hVG-OiEctzYMnNcIOe3sN6MRld90vhgvy-SZFDoTKwibrDIwFA5tyZdUEJvdr9F2cupSbFgHqLPf9",
-    },
-    price: 1_250_000,
-    meta: "2 days remaining",
-  },
-];
+import { useTelegramUser, isAdmin } from "@/lib/telegram";
+import {
+  subscribeOrdersByTelegramId,
+  type OrderRecord,
+  type OrderStatus,
+} from "@/lib/orders";
+import { useServerFn } from "@tanstack/react-start";
+import { askGroq, type ChatMsg } from "@/lib/ai.functions";
 
 const STATUS_LABEL_KEYS: Record<OrderStatus, TKey> = {
   pending: "pending_payment",
+  paid: "paid",
   shipped: "in_transit",
   delivered: "delivered_label",
+  cancelled: "cancelled",
 };
 
 const STATUS_CLASS: Record<OrderStatus, string> = {
   pending: "bg-secondary-container text-on-secondary-container",
+  paid: "bg-primary-fixed text-primary",
   shipped: "bg-tertiary-container text-on-tertiary",
   delivered: "bg-primary-fixed text-primary",
+  cancelled: "bg-surface-container-high text-on-surface-variant",
 };
 
 export const Route = createFileRoute("/profile")({
@@ -61,49 +36,81 @@ export const Route = createFileRoute("/profile")({
 });
 
 type SheetKind = null | "ai" | "settings";
+type TabKind = "pending" | "shipped" | "delivered";
 
 function ProfilePage() {
   const t = useT();
-  const [tab, setTab] = useState<OrderStatus>("pending");
+  const tgUser = useTelegramUser();
+  const admin = isAdmin(tgUser);
+  const [tab, setTab] = useState<TabKind>("pending");
   const [sheet, setSheet] = useState<SheetKind>(null);
-  const tabs: { id: OrderStatus; labelKey: TKey; count: number }[] = [
-    { id: "pending", labelKey: "pending", count: 4 },
-    { id: "shipped", labelKey: "shipped", count: 12 },
-    { id: "delivered", labelKey: "delivered", count: 85 },
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+
+  useEffect(() => {
+    if (!tgUser?.id) return;
+    const unsub = subscribeOrdersByTelegramId(tgUser.id, setOrders);
+    return () => unsub();
+  }, [tgUser?.id]);
+
+  const counts = useMemo(() => {
+    const pending = orders.filter((o) => o.status === "pending" || o.status === "paid").length;
+    const shipped = orders.filter((o) => o.status === "shipped").length;
+    const delivered = orders.filter((o) => o.status === "delivered").length;
+    return { pending, shipped, delivered };
+  }, [orders]);
+
+  const tabs: { id: TabKind; labelKey: TKey; count: number }[] = [
+    { id: "pending", labelKey: "pending", count: counts.pending },
+    { id: "shipped", labelKey: "shipped", count: counts.shipped },
+    { id: "delivered", labelKey: "delivered", count: counts.delivered },
   ];
 
-  const settings: { id: SheetKind | "noop"; icon: string; labelKey: TKey }[] = [
-    { id: "noop", icon: "payments", labelKey: "payout_methods" },
-    { id: "noop", icon: "inventory_2", labelKey: "my_listings" },
-    { id: "ai", icon: "smart_toy", labelKey: "ai_support" },
-    { id: "settings", icon: "settings", labelKey: "settings" },
-    { id: "noop", icon: "logout", labelKey: "log_out" },
-  ];
+  const visibleOrders = orders.filter((o) => {
+    if (tab === "pending") return o.status === "pending" || o.status === "paid";
+    return o.status === tab;
+  });
+
+  const totalSpent = orders
+    .filter((o) => o.status !== "cancelled")
+    .reduce((s, o) => s + o.total, 0);
+
+  const fullName = tgUser
+    ? `${tgUser.first_name}${tgUser.last_name ? " " + tgUser.last_name : ""}`
+    : t("guest_user");
+  const initial = (tgUser?.first_name?.[0] ?? "G").toUpperCase();
 
   return (
     <PageShell>
       <div className="space-y-stack-lg px-margin-main pt-stack-md">
-        {/* User card */}
         <section className="relative overflow-hidden rounded-xl border border-outline-variant bg-pure-white p-stack-md shadow-lg">
           <div className="gap-stack-md relative z-10 flex items-center">
             <div className="h-20 w-20 overflow-hidden rounded-full border-4 border-primary-fixed bg-surface-container">
-              <div
-                className="flex h-full w-full items-center justify-center bg-primary-container text-2xl font-bold text-on-primary-container"
-                aria-label="Avatar"
-              >
-                A
-              </div>
+              {tgUser?.photo_url ? (
+                <img src={tgUser.photo_url} alt={fullName} className="h-full w-full object-cover" />
+              ) : (
+                <div
+                  className="flex h-full w-full items-center justify-center bg-primary-container text-2xl font-bold text-on-primary-container"
+                  aria-label="Avatar"
+                >
+                  {initial}
+                </div>
+              )}
             </div>
             <div className="flex-1">
-              <h1 className="font-headline-md text-headline-md text-on-surface">
-                Alex Johnston
-              </h1>
+              <h1 className="font-headline-md text-headline-md text-on-surface">{fullName}</h1>
               <p className="font-label-sm text-label-sm text-on-surface-variant">
-                {t("dropshipper_id")}: #77420
+                {tgUser?.username ? `@${tgUser.username}` : t("sign_in_telegram")}
               </p>
-              <div className="text-label-sm font-label-lg mt-2 inline-flex items-center rounded-full bg-primary-fixed px-3 py-1 text-primary">
-                {t("premium_seller")}
-              </div>
+              {admin && (
+                <div className="text-label-sm font-label-lg mt-2 inline-flex items-center rounded-full bg-primary px-3 py-1 text-on-primary">
+                  {t("admin_panel")}
+                </div>
+              )}
+              {!admin && tgUser && (
+                <div className="text-label-sm font-label-lg mt-2 inline-flex items-center rounded-full bg-primary-fixed px-3 py-1 text-primary">
+                  ID: {tgUser.id}
+                </div>
+              )}
             </div>
             <button
               type="button"
@@ -117,27 +124,25 @@ function ProfilePage() {
           <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
         </section>
 
-        {/* Stats */}
         <div className="gap-stack-sm grid grid-cols-2">
           <div className="flex flex-col justify-between rounded-xl border border-outline-variant bg-pure-white p-4 shadow-sm">
             <span className="font-label-sm text-label-sm text-on-surface-variant">
               {t("total_earnings")}
             </span>
             <span className="font-headline-md text-headline-md mt-1 text-primary">
-              {formatSom(24_500_000)}
+              {formatSom(totalSpent)}
             </span>
           </div>
           <div className="flex flex-col justify-between rounded-xl border border-outline-variant bg-pure-white p-4 shadow-sm">
             <span className="font-label-sm text-label-sm text-on-surface-variant">
-              {t("monthly_roi")}
+              {t("my_orders")}
             </span>
             <span className="font-headline-md text-headline-md mt-1 text-tertiary">
-              +12.4%
+              {orders.length}
             </span>
           </div>
         </div>
 
-        {/* Quick actions */}
         <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
@@ -161,13 +166,9 @@ function ProfilePage() {
           </button>
         </div>
 
-        {/* Orders */}
         <section>
           <div className="mb-stack-sm flex items-center justify-between px-1">
             <h2 className="font-headline-md text-headline-md">{t("my_orders")}</h2>
-            <button className="font-label-lg text-label-lg text-primary hover:underline">
-              {t("view_all")}
-            </button>
           </div>
           <div className="no-scrollbar flex gap-2 overflow-x-auto pb-2">
             {tabs.map((tb) => (
@@ -188,7 +189,7 @@ function ProfilePage() {
           </div>
 
           <div className="mt-4 space-y-4">
-            {ORDERS.filter((o) => o.status === tab).map((order) => (
+            {visibleOrders.map((order) => (
               <div
                 key={order.id}
                 className="rounded-xl border border-outline-variant bg-pure-white p-4 shadow-sm"
@@ -196,10 +197,10 @@ function ProfilePage() {
                 <div className="mb-3 flex items-start justify-between border-b border-surface-variant pb-3">
                   <div>
                     <p className="font-label-lg text-label-lg text-on-surface">
-                      {t("order")} #{order.id}
+                      {t("order")} #{order.id?.slice(0, 6).toUpperCase()}
                     </p>
                     <p className="font-label-sm text-label-sm text-on-surface-variant">
-                      {order.date}
+                      {order.customer_name}
                     </p>
                   </div>
                   <span
@@ -211,77 +212,127 @@ function ProfilePage() {
                     {t(STATUS_LABEL_KEYS[order.status])}
                   </span>
                 </div>
-                <div className="flex gap-4">
-                  <div className="h-20 w-20 overflow-hidden rounded-lg border border-outline-variant bg-surface-container-low">
-                    <img src={order.product.image} alt={order.product.title} className="h-full w-full object-cover" />
-                  </div>
-                  <div className="flex flex-1 flex-col justify-between">
-                    <div>
-                      <p className="font-body-lg text-body-lg line-clamp-1 text-on-surface">
-                        {order.product.title}
-                      </p>
-                      <p className="font-headline-md text-headline-md mt-1 text-primary">
-                        {formatSom(order.price)}
-                      </p>
-                    </div>
-                    <div className="flex justify-end gap-2">
-                      {order.status === "pending" && (
-                        <button className="font-label-lg text-label-lg rounded-lg bg-primary px-4 py-1.5 text-on-primary shadow-sm transition-all hover:opacity-90 active:scale-95">
-                          {t("pay_now")}
-                        </button>
-                      )}
-                      {order.status === "shipped" && (
-                        <div className="flex w-full items-center justify-between">
-                          <span className="font-label-sm text-label-sm flex items-center gap-1 text-on-surface-variant">
-                            <Icon name="local_shipping" style={{ fontSize: 16 }} />
-                            {order.meta}
-                          </span>
-                          <button className="font-label-lg text-label-lg rounded-lg bg-surface-container-high px-4 py-1.5 text-on-surface transition-colors hover:bg-surface-container-highest">
-                            {t("track")}
-                          </button>
+                <div className="space-y-2">
+                  {order.items.slice(0, 2).map((it) => (
+                    <div key={it.productId} className="flex gap-3">
+                      <div className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg bg-surface-container-low">
+                        <img src={it.image} alt={it.title} className="h-full w-full object-cover" />
+                      </div>
+                      <div className="flex flex-1 items-center justify-between">
+                        <div>
+                          <p className="font-body-md text-body-md line-clamp-1">{it.title}</p>
+                          <p className="font-label-sm text-label-sm text-on-surface-variant">x{it.quantity}</p>
                         </div>
-                      )}
+                      </div>
                     </div>
-                  </div>
+                  ))}
                 </div>
+                <div className="mt-3 flex items-center justify-between border-t border-surface-variant pt-3">
+                  <span className="font-label-sm text-label-sm text-on-surface-variant">{t("total")}</span>
+                  <span className="font-headline-md text-headline-md text-primary">
+                    {formatSom(order.total)}
+                  </span>
+                </div>
+                {order.payment_url && order.status === "pending" && (
+                  <a
+                    href={order.payment_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-3 block w-full rounded-lg bg-primary py-2 text-center font-bold text-on-primary"
+                  >
+                    {t("open_payment")}
+                  </a>
+                )}
               </div>
             ))}
-            {ORDERS.filter((o) => o.status === tab).length === 0 && (
+            {visibleOrders.length === 0 && (
               <div className="rounded-xl border border-outline-variant bg-pure-white p-8 text-center text-on-surface-variant">
-                {t("no_orders")}
+                {t("no_orders_yet")}
               </div>
             )}
           </div>
         </section>
 
-        {/* Settings list */}
         <section className="space-y-stack-sm">
           <h2 className="font-headline-md text-headline-md px-1">{t("settings_tools")}</h2>
           <div className="divide-y divide-surface-variant overflow-hidden rounded-xl border border-outline-variant bg-pure-white shadow-sm">
-            {settings.map((s) => (
-              <button
-                key={s.labelKey}
-                type="button"
-                onClick={() => s.id === "ai" || s.id === "settings" ? setSheet(s.id) : undefined}
+            <RowItem
+              icon="local_shipping"
+              label={t("direct_order")}
+              badge={t("soon")}
+            />
+            {admin && (
+              <Link
+                to="/admin"
                 className="group flex w-full items-center justify-between p-4 transition-colors hover:bg-surface-container-low"
               >
                 <div className="flex items-center gap-3">
-                  <div className="rounded-lg bg-primary-fixed p-2 text-primary transition-transform group-hover:scale-110">
-                    <Icon name={s.icon} />
+                  <div className="rounded-lg bg-primary p-2 text-on-primary transition-transform group-hover:scale-110">
+                    <Icon name="admin_panel_settings" />
                   </div>
-                  <span className="font-body-lg text-body-lg">{t(s.labelKey)}</span>
+                  <span className="font-body-lg text-body-lg">{t("admin_panel")}</span>
                 </div>
                 <Icon name="chevron_right" className="text-outline" />
-              </button>
-            ))}
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => setSheet("ai")}
+              className="group flex w-full items-center justify-between p-4 transition-colors hover:bg-surface-container-low"
+            >
+              <div className="flex items-center gap-3">
+                <div className="rounded-lg bg-primary-fixed p-2 text-primary transition-transform group-hover:scale-110">
+                  <Icon name="smart_toy" />
+                </div>
+                <span className="font-body-lg text-body-lg">{t("ai_support")}</span>
+              </div>
+              <Icon name="chevron_right" className="text-outline" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSheet("settings")}
+              className="group flex w-full items-center justify-between p-4 transition-colors hover:bg-surface-container-low"
+            >
+              <div className="flex items-center gap-3">
+                <div className="rounded-lg bg-primary-fixed p-2 text-primary transition-transform group-hover:scale-110">
+                  <Icon name="settings" />
+                </div>
+                <span className="font-body-lg text-body-lg">{t("settings")}</span>
+              </div>
+              <Icon name="chevron_right" className="text-outline" />
+            </button>
           </div>
         </section>
       </div>
 
-      {sheet && <BottomSheet onClose={() => setSheet(null)}>
-        {sheet === "ai" ? <AISupportPanel onClose={() => setSheet(null)} /> : <SettingsPanel onClose={() => setSheet(null)} />}
-      </BottomSheet>}
+      {sheet && (
+        <BottomSheet onClose={() => setSheet(null)}>
+          {sheet === "ai" ? (
+            <AISupportPanel onClose={() => setSheet(null)} />
+          ) : (
+            <SettingsPanel onClose={() => setSheet(null)} />
+          )}
+        </BottomSheet>
+      )}
     </PageShell>
+  );
+}
+
+function RowItem({ icon, label, badge }: { icon: string; label: string; badge?: string }) {
+  return (
+    <div className="flex w-full items-center justify-between p-4">
+      <div className="flex items-center gap-3">
+        <div className="rounded-lg bg-surface-container-high p-2 text-on-surface-variant">
+          <Icon name={icon} />
+        </div>
+        <span className="font-body-lg text-body-lg text-on-surface">{label}</span>
+      </div>
+      {badge && (
+        <span className="rounded-full bg-tertiary-container px-3 py-1 text-xs font-semibold text-on-tertiary">
+          {badge}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -387,18 +438,46 @@ function ToggleRow({ icon, label, value, onChange }: { icon: string; label: stri
   );
 }
 
-interface Message { role: "user" | "ai"; text: string }
+interface Message {
+  role: "user" | "assistant";
+  text: string;
+}
 
 function AISupportPanel({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const [messages, setMessages] = useState<Message[]>([{ role: "ai", text: t("ai_greeting") }]);
+  const [messages, setMessages] = useState<Message[]>([
+    { role: "assistant", text: t("ai_greeting") },
+  ]);
   const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const callGroq = useServerFn(askGroq);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  const send = () => {
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, loading]);
+
+  const send = async () => {
     const trimmed = input.trim();
-    if (!trimmed) return;
-    setMessages((m) => [...m, { role: "user", text: trimmed }, { role: "ai", text: t("ai_canned") }]);
+    if (!trimmed || loading) return;
+    const next: Message[] = [...messages, { role: "user", text: trimmed }];
+    setMessages(next);
     setInput("");
+    setLoading(true);
+
+    try {
+      const chat: ChatMsg[] = next.map((m) => ({
+        role: m.role,
+        content: m.text,
+      }));
+      const res = await callGroq({ data: { messages: chat } });
+      setMessages((m) => [...m, { role: "assistant", text: res.content || t("ai_error") }]);
+    } catch (e) {
+      console.error(e);
+      setMessages((m) => [...m, { role: "assistant", text: t("ai_error") }]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -415,12 +494,12 @@ function AISupportPanel({ onClose }: { onClose: () => void }) {
         </button>
       </div>
 
-      <div className="flex-1 space-y-3 overflow-y-auto bg-surface-alt p-4">
+      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-surface-alt p-4">
         {messages.map((m, i) => (
           <div key={i} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
             <div
               className={cn(
-                "max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-sm",
+                "max-w-[78%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm shadow-sm",
                 m.role === "user"
                   ? "rounded-br-sm bg-primary text-on-primary"
                   : "rounded-bl-sm bg-pure-white text-on-surface",
@@ -430,24 +509,29 @@ function AISupportPanel({ onClose }: { onClose: () => void }) {
             </div>
           </div>
         ))}
+        {loading && (
+          <div className="flex justify-start">
+            <div className="rounded-2xl rounded-bl-sm bg-pure-white px-4 py-2.5 text-sm text-on-surface-variant shadow-sm">
+              {t("ai_thinking")}
+            </div>
+          </div>
+        )}
       </div>
 
-      <div className="flex items-center gap-2 border-t border-outline-variant p-3">
+      <div className="flex gap-2 border-t border-outline-variant p-3">
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") send();
-          }}
-          maxLength={500}
+          onKeyDown={(e) => e.key === "Enter" && send()}
           placeholder={t("ai_placeholder")}
-          className="font-body-md text-body-md h-11 flex-1 rounded-full border border-outline-variant bg-surface-container-low px-4 focus:border-primary focus:outline-none"
+          className="flex-1 rounded-full border border-outline-variant bg-surface-container-low px-4 py-2 text-sm focus:border-primary focus:outline-none"
+          disabled={loading}
         />
         <button
           type="button"
           onClick={send}
-          aria-label={t("send")}
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-on-primary shadow-md active:scale-95"
+          disabled={loading || !input.trim()}
+          className="rounded-full bg-primary px-4 py-2 font-bold text-on-primary disabled:opacity-50"
         >
           <Icon name="send" />
         </button>

@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { useServerFn } from "@tanstack/react-start";
 import { PageShell } from "@/components/zoodi/PageShell";
 import { Icon } from "@/components/zoodi/Icon";
 import { formatSom } from "@/lib/format";
@@ -9,6 +10,9 @@ import { PRODUCTS, type Product } from "@/lib/products";
 import { clearCart, useCart } from "@/lib/cart-store";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useTelegramUser, openExternal } from "@/lib/telegram";
+import { createOrder, type PaymentMethod, type DeliveryMethod } from "@/lib/orders";
+import { createInpayInvoice } from "@/lib/inpay.functions";
 
 const searchSchema = z.object({
   productId: fallback(z.string().optional(), undefined),
@@ -20,9 +24,7 @@ export const Route = createFileRoute("/checkout")({
   component: CheckoutPage,
 });
 
-type DeliveryMethod = "courier" | "self_pickup";
 type DeliveryTime = "morning" | "afternoon" | "evening";
-type PaymentMethod = "cash" | "card" | "telegram";
 
 const PROMO_CODE = "ZOODI5";
 
@@ -31,6 +33,8 @@ function CheckoutPage() {
   const navigate = useNavigate();
   const { productId } = Route.useSearch();
   const cart = useCart();
+  const tgUser = useTelegramUser();
+  const invokeInpay = useServerFn(createInpayInvoice);
 
   const items: { product: Product; quantity: number }[] = useMemo(() => {
     if (productId) {
@@ -47,18 +51,23 @@ function CheckoutPage() {
 
   const subtotal = items.reduce((s, i) => s + i.product.price * i.quantity, 0);
 
-  const [name, setName] = useState("");
+  const defaultName = tgUser
+    ? `${tgUser.first_name}${tgUser.last_name ? " " + tgUser.last_name : ""}`
+    : "";
+
+  const [name, setName] = useState(defaultName);
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [comment, setComment] = useState("");
   const [delivery, setDelivery] = useState<DeliveryMethod>("courier");
   const [time, setTime] = useState<DeliveryTime>("afternoon");
-  const [payment, setPayment] = useState<PaymentMethod>("cash");
+  const [payment, setPayment] = useState<PaymentMethod>("click");
   const [promo, setPromo] = useState("");
   const [promoApplied, setPromoApplied] = useState(false);
   const [promoError, setPromoError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const discount = promoApplied ? Math.round(subtotal * 0.05) : 0;
   const total = subtotal - discount;
@@ -73,7 +82,7 @@ function CheckoutPage() {
     }
   };
 
-  const submit = () => {
+  const submit = async () => {
     const next: Record<string, string> = {};
     if (!name.trim()) next.name = t("field_required");
     if (!phone.trim()) next.phone = t("field_required");
@@ -81,8 +90,63 @@ function CheckoutPage() {
     if (delivery === "courier" && !address.trim()) next.address = t("field_required");
     setErrors(next);
     if (Object.keys(next).length > 0) return;
-    if (!productId) clearCart();
-    setSubmitted(true);
+
+    setBusy(true);
+    try {
+      const orderId = await createOrder({
+        telegram_id: tgUser?.id ?? null,
+        username: tgUser?.username ?? null,
+        customer_name: name.trim(),
+        phone: phone.trim(),
+        address: address.trim(),
+        comment: comment.trim(),
+        delivery_method: delivery,
+        delivery_time: time,
+        payment_method: payment,
+        items: items.map(({ product, quantity }) => ({
+          productId: product.id,
+          title: product.title,
+          image: product.images[0],
+          price: product.price,
+          quantity,
+        })),
+        subtotal,
+        discount,
+        total,
+        status: "pending",
+        payment_url: null,
+        inpay_invoice_id: null,
+      });
+
+      if (!productId) clearCart();
+
+      if (payment === "click" || payment === "payme") {
+        const invoice = await invokeInpay({
+          data: { amount: total, orderId, description: `ZOODI #${orderId.slice(0, 6)}` },
+        });
+        const suffix = payment === "click" ? "/click" : "/payme";
+        const finalUrl = invoice.url.replace(/\/+$/, "") + suffix;
+
+        // Persist payment url
+        const { updateOrder } = await import("@/lib/orders");
+        await updateOrder(orderId, {
+          payment_url: finalUrl,
+          inpay_invoice_id: invoice.invoiceId,
+        });
+
+        openExternal(finalUrl);
+        // Also navigate user to profile so they can see the order
+        setSubmitted(true);
+        return;
+      }
+
+      setSubmitted(true);
+    } catch (e) {
+      console.error(e);
+      setErrors({ form: e instanceof Error ? e.message : "Error" });
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (submitted) {
@@ -98,12 +162,20 @@ function CheckoutPage() {
           <p className="font-body-md text-body-md text-on-surface-variant">
             {t("order_success_hint")}
           </p>
-          <Link
-            to="/"
-            className="mt-4 rounded-xl bg-primary px-6 py-3 font-bold text-on-primary"
-          >
-            {t("back_to_home")}
-          </Link>
+          <div className="flex gap-2">
+            <Link
+              to="/profile"
+              className="mt-4 rounded-xl bg-primary px-6 py-3 font-bold text-on-primary"
+            >
+              {t("my_orders")}
+            </Link>
+            <Link
+              to="/"
+              className="mt-4 rounded-xl border border-outline-variant bg-pure-white px-6 py-3 font-bold text-on-surface"
+            >
+              {t("back_to_home")}
+            </Link>
+          </div>
         </div>
       </PageShell>
     );
@@ -129,7 +201,6 @@ function CheckoutPage() {
   return (
     <PageShell topVariant="back" topTitle={t("checkout")} bottomPad="nav-action">
       <div className="space-y-stack-lg px-margin-main py-stack-md">
-        {/* Items summary */}
         <section className="rounded-xl border border-outline-variant bg-pure-white p-4">
           <div className="space-y-3">
             {items.map(({ product, quantity }) => (
@@ -151,7 +222,6 @@ function CheckoutPage() {
           </div>
         </section>
 
-        {/* Contact */}
         <Section title={t("contact_info")}>
           <Field label={t("full_name")} error={errors.name}>
             <input
@@ -174,7 +244,6 @@ function CheckoutPage() {
           </Field>
         </Section>
 
-        {/* Delivery */}
         <Section title={t("delivery_method_label")}>
           <div className="grid grid-cols-2 gap-2">
             <OptionPill active={delivery === "courier"} onClick={() => setDelivery("courier")} icon="local_shipping">
@@ -205,16 +274,14 @@ function CheckoutPage() {
           </div>
         </Section>
 
-        {/* Payment */}
         <Section title={t("payment_method")}>
           <div className="grid grid-cols-3 gap-2">
+            <OptionPill active={payment === "click"} onClick={() => setPayment("click")} icon="credit_card">{t("click_pay")}</OptionPill>
+            <OptionPill active={payment === "payme"} onClick={() => setPayment("payme")} icon="credit_card">{t("payme_pay")}</OptionPill>
             <OptionPill active={payment === "cash"} onClick={() => setPayment("cash")} icon="payments">{t("cash")}</OptionPill>
-            <OptionPill active={payment === "card"} onClick={() => setPayment("card")} icon="credit_card">{t("card_online")}</OptionPill>
-            <OptionPill active={payment === "telegram"} onClick={() => setPayment("telegram")} icon="send">{t("telegram_pay")}</OptionPill>
           </div>
         </Section>
 
-        {/* Promo */}
         <Section title={t("promo_code")}>
           <div className="flex gap-2">
             <input
@@ -236,7 +303,6 @@ function CheckoutPage() {
           {promoError && <p className="text-label-sm font-label-lg text-error">{promoError}</p>}
         </Section>
 
-        {/* Comment */}
         <Section title={t("comment_label")}>
           <textarea
             value={comment}
@@ -248,7 +314,6 @@ function CheckoutPage() {
           />
         </Section>
 
-        {/* Summary */}
         <section className="item-card-shadow space-y-3 rounded-xl bg-pure-white p-5">
           <h2 className="font-headline-md text-headline-md text-on-surface">{t("order_summary")}</h2>
           <div className="space-y-2 border-b border-surface-variant pb-3">
@@ -261,15 +326,20 @@ function CheckoutPage() {
             <span className="font-headline-lg-mobile text-headline-lg-mobile text-primary">{formatSom(total)}</span>
           </div>
         </section>
+
+        {errors.form && (
+          <p className="text-center text-sm text-error">{errors.form}</p>
+        )}
       </div>
 
       <div className="glass fixed bottom-16 left-1/2 z-[55] w-full max-w-[480px] -translate-x-1/2 border-t border-surface-variant p-4">
         <button
           type="button"
           onClick={submit}
-          className="text-body-lg flex w-full items-center justify-center gap-3 rounded-xl bg-primary py-4 font-bold text-on-primary shadow-lg active:scale-95"
+          disabled={busy}
+          className="text-body-lg flex w-full items-center justify-center gap-3 rounded-xl bg-primary py-4 font-bold text-on-primary shadow-lg active:scale-95 disabled:opacity-50"
         >
-          <span>{t("place_order")}</span>
+          <span>{busy ? t("redirecting") : t("place_order")}</span>
           <Icon name="check" />
         </button>
       </div>
