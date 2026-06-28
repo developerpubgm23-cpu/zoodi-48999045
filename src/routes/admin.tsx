@@ -34,15 +34,35 @@ function AdminPage() {
   const t = useT();
   const navigate = useNavigate();
   const tgUser = useTelegramUser();
-  const admin = isAdmin(tgUser);
+  const initData = useTelegramInitData();
+  const verify = useServerFn(verifyTelegramInitData);
+  const clientAdmin = isAdmin(tgUser);
+  // Server-side cryptographic verification of Telegram initData. Until it
+  // returns ok, we don't subscribe to orders — prevents spoofed admin access.
+  const [serverAdmin, setServerAdmin] = useState<boolean | null>(null);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [filter, setFilter] = useState<OrderStatus | "all">("all");
 
   useEffect(() => {
-    if (!admin) return;
+    if (!clientAdmin || !initData) return;
+    let cancelled = false;
+    verify({ data: { initData } })
+      .then((r) => {
+        if (!cancelled) setServerAdmin(r.ok && r.isAdmin);
+      })
+      .catch(() => {
+        if (!cancelled) setServerAdmin(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [clientAdmin, initData, verify]);
+
+  useEffect(() => {
+    if (!serverAdmin) return;
     const unsub = subscribeAllOrders(setOrders);
     return () => unsub();
-  }, [admin]);
+  }, [serverAdmin]);
 
   // Wait for Telegram user to load
   if (!tgUser) {
