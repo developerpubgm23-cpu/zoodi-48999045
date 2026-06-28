@@ -1,11 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { PageShell } from "@/components/zoodi/PageShell";
 import { Icon } from "@/components/zoodi/Icon";
 import { formatSom } from "@/lib/format";
 import { useT, type TKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { useTelegramUser, isAdmin } from "@/lib/telegram";
+import { useTelegramUser, useTelegramInitData, isAdmin } from "@/lib/telegram";
+import { verifyTelegramInitData } from "@/lib/telegram-auth.functions";
 import {
   subscribeAllOrders,
   updateOrder,
