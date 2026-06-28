@@ -93,7 +93,7 @@ function CheckoutPage() {
 
     setBusy(true);
     try {
-      const orderId = await createOrder({
+      const orderPromise = createOrder({
         telegram_id: tgUser?.id ?? null,
         username: tgUser?.username ?? null,
         customer_name: name.trim(),
@@ -117,6 +117,20 @@ function CheckoutPage() {
         payment_url: null,
         inpay_order_id: null,
       });
+      const orderId = await Promise.race([
+        orderPromise,
+        new Promise<string>((_, reject) =>
+          setTimeout(
+            () =>
+              reject(
+                new Error(
+                  "Firestore ulanmadi (10s timeout). Firebase konsolida 'zoodidata' loyihasi uchun Firestore API'ni yoqing: https://console.developers.google.com/apis/api/firestore.googleapis.com/overview?project=zoodidata",
+                ),
+              ),
+            10000,
+          ),
+        ),
+      ]);
 
       if (!productId) clearCart();
 
