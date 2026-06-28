@@ -17,6 +17,7 @@ import { Route as CartRouteImport } from './routes/cart'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ProductIdRouteImport } from './routes/product.$id'
+import { Route as ApiPublicInpayWebhookRouteImport } from './routes/api/public/inpay/webhook'
 
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
@@ -58,6 +59,11 @@ const ProductIdRoute = ProductIdRouteImport.update({
   path: '/product/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicInpayWebhookRoute = ApiPublicInpayWebhookRouteImport.update({
+  id: '/api/public/inpay/webhook',
+  path: '/api/public/inpay/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -68,6 +74,7 @@ export interface FileRoutesByFullPath {
   '/favorites': typeof FavoritesRoute
   '/profile': typeof ProfileRoute
   '/product/$id': typeof ProductIdRoute
+  '/api/public/inpay/webhook': typeof ApiPublicInpayWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -78,6 +85,7 @@ export interface FileRoutesByTo {
   '/favorites': typeof FavoritesRoute
   '/profile': typeof ProfileRoute
   '/product/$id': typeof ProductIdRoute
+  '/api/public/inpay/webhook': typeof ApiPublicInpayWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -89,6 +97,7 @@ export interface FileRoutesById {
   '/favorites': typeof FavoritesRoute
   '/profile': typeof ProfileRoute
   '/product/$id': typeof ProductIdRoute
+  '/api/public/inpay/webhook': typeof ApiPublicInpayWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -101,6 +110,7 @@ export interface FileRouteTypes {
     | '/favorites'
     | '/profile'
     | '/product/$id'
+    | '/api/public/inpay/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -111,6 +121,7 @@ export interface FileRouteTypes {
     | '/favorites'
     | '/profile'
     | '/product/$id'
+    | '/api/public/inpay/webhook'
   id:
     | '__root__'
     | '/'
@@ -121,6 +132,7 @@ export interface FileRouteTypes {
     | '/favorites'
     | '/profile'
     | '/product/$id'
+    | '/api/public/inpay/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -132,6 +144,7 @@ export interface RootRouteChildren {
   FavoritesRoute: typeof FavoritesRoute
   ProfileRoute: typeof ProfileRoute
   ProductIdRoute: typeof ProductIdRoute
+  ApiPublicInpayWebhookRoute: typeof ApiPublicInpayWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -192,6 +205,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/inpay/webhook': {
+      id: '/api/public/inpay/webhook'
+      path: '/api/public/inpay/webhook'
+      fullPath: '/api/public/inpay/webhook'
+      preLoaderRoute: typeof ApiPublicInpayWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -204,6 +224,7 @@ const rootRouteChildren: RootRouteChildren = {
   FavoritesRoute: FavoritesRoute,
   ProfileRoute: ProfileRoute,
   ProductIdRoute: ProductIdRoute,
+  ApiPublicInpayWebhookRoute: ApiPublicInpayWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

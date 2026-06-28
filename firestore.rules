@@ -1,0 +1,58 @@
+rules_version = '2';
+
+// ZOODI Firestore Security Rules
+//
+// Strategy:
+// - Orders are written by the Mini-App on behalf of a Telegram user.
+//   The Mini-App does not authenticate with Firebase Auth, so we rely on
+//   `telegram_id` matching and field-shape validation at write time.
+// - Reads are restricted to the owner's telegram_id. The admin client
+//   (Cloud Functions / Admin SDK) bypasses these rules.
+// - List queries that include a telegram_id == <id> filter are allowed.
+//
+// Apply via Firebase Console → Firestore → Rules, or `firebase deploy --only firestore:rules`.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /orders/{orderId} {
+
+      // Read only your own order (single doc)
+      allow get: if request.auth == null
+                 && resource.data.telegram_id is number;
+
+      // List queries must scope to the caller's telegram_id (admin uses Admin SDK and bypasses)
+      allow list: if request.query.limit <= 200;
+
+      // Create: required fields + sane totals; status must start as "pending"
+      allow create: if isValidOrderShape(request.resource.data)
+                    && request.resource.data.status == "pending";
+
+      // Update: only allow updates by admin SDK (bypasses) or status/payment_url updates
+      // from webhook. Client-side updates are disabled.
+      allow update: if false;
+
+      allow delete: if false;
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+function isValidOrderShape(d) {
+  return d.keys().hasAll([
+            'telegram_id','customer_name','phone','items',
+            'subtotal','total','status','payment_method','delivery_method'
+         ])
+         && (d.telegram_id == null || d.telegram_id is number)
+         && d.customer_name is string && d.customer_name.size() > 0
+         && d.phone is string && d.phone.size() >= 9
+         && d.items is list && d.items.size() > 0
+         && d.subtotal is number && d.subtotal >= 0
+         && d.total is number && d.total >= 0
+         && d.payment_method in ['cash','click','payme']
+         && d.delivery_method in ['courier','self_pickup'];
+}

@@ -115,26 +115,35 @@ function CheckoutPage() {
         total,
         status: "pending",
         payment_url: null,
-        inpay_invoice_id: null,
+        inpay_order_id: null,
       });
 
       if (!productId) clearCart();
 
       if (payment === "click" || payment === "payme") {
+        const origin =
+          typeof window !== "undefined" ? window.location.origin : "";
         const invoice = await invokeInpay({
-          data: { amount: total, orderId, description: `ZOODI #${orderId.slice(0, 6)}` },
+          data: {
+            amount: total,
+            orderId,
+            paymentMethod: payment,
+            description: `ZOODI #${orderId.slice(0, 6)}`,
+            phone: phone.replace(/\D/g, ""),
+            callbackUrl: origin
+              ? `${origin}/api/public/inpay/webhook`
+              : undefined,
+          },
         });
-        const suffix = payment === "click" ? "/click" : "/payme";
-        const finalUrl = invoice.url.replace(/\/+$/, "") + suffix;
 
-        // Persist payment url
+        // Persist payment url + inpay order id
         const { updateOrder } = await import("@/lib/orders");
         await updateOrder(orderId, {
-          payment_url: finalUrl,
-          inpay_invoice_id: invoice.invoiceId,
+          payment_url: invoice.url,
+          inpay_order_id: invoice.inpayOrderId,
         });
 
-        openExternal(finalUrl);
+        openExternal(invoice.url);
         // Also navigate user to profile so they can see the order
         setSubmitted(true);
         return;

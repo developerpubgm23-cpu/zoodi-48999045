@@ -1,11 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { PageShell } from "@/components/zoodi/PageShell";
 import { Icon } from "@/components/zoodi/Icon";
 import { formatSom } from "@/lib/format";
 import { useT, type TKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { useTelegramUser, isAdmin } from "@/lib/telegram";
+import { useTelegramUser, useTelegramInitData, isAdmin } from "@/lib/telegram";
+import { verifyTelegramInitData } from "@/lib/telegram-auth.functions";
 import {
   subscribeAllOrders,
   updateOrder,
@@ -32,15 +34,35 @@ function AdminPage() {
   const t = useT();
   const navigate = useNavigate();
   const tgUser = useTelegramUser();
-  const admin = isAdmin(tgUser);
+  const initData = useTelegramInitData();
+  const verify = useServerFn(verifyTelegramInitData);
+  const clientAdmin = isAdmin(tgUser);
+  // Server-side cryptographic verification of Telegram initData. Until it
+  // returns ok, we don't subscribe to orders — prevents spoofed admin access.
+  const [serverAdmin, setServerAdmin] = useState<boolean | null>(null);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [filter, setFilter] = useState<OrderStatus | "all">("all");
 
   useEffect(() => {
-    if (!admin) return;
+    if (!clientAdmin || !initData) return;
+    let cancelled = false;
+    verify({ data: { initData } })
+      .then((r) => {
+        if (!cancelled) setServerAdmin(r.ok && r.isAdmin);
+      })
+      .catch(() => {
+        if (!cancelled) setServerAdmin(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [clientAdmin, initData, verify]);
+
+  useEffect(() => {
+    if (!serverAdmin) return;
     const unsub = subscribeAllOrders(setOrders);
     return () => unsub();
-  }, [admin]);
+  }, [serverAdmin]);
 
   // Wait for Telegram user to load
   if (!tgUser) {
@@ -53,7 +75,8 @@ function AdminPage() {
     );
   }
 
-  if (!admin) {
+  // Client-side gate first; if not even the configured ID, deny immediately.
+  if (!clientAdmin) {
     return (
       <PageShell topVariant="back" topTitle={t("admin_panel")}>
         <div className="px-margin-main py-16 text-center">
@@ -70,6 +93,29 @@ function AdminPage() {
       </PageShell>
     );
   }
+
+  // Waiting for cryptographic verification of Telegram initData.
+  if (serverAdmin === null) {
+    return (
+      <PageShell topVariant="back" topTitle={t("admin_panel")}>
+        <div className="px-margin-main py-16 text-center text-on-surface-variant">
+          {t("loading")}
+        </div>
+      </PageShell>
+    );
+  }
+
+  if (serverAdmin === false) {
+    return (
+      <PageShell topVariant="back" topTitle={t("admin_panel")}>
+        <div className="px-margin-main py-16 text-center">
+          <Icon name="lock" style={{ fontSize: 48 }} className="text-on-surface-variant" />
+          <p className="mt-4 text-on-surface-variant">Verification failed</p>
+        </div>
+      </PageShell>
+    );
+  }
+
 
   const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
 
