@@ -75,7 +75,8 @@ function AdminPage() {
     );
   }
 
-  if (!admin) {
+  // Client-side gate first; if not even the configured ID, deny immediately.
+  if (!clientAdmin) {
     return (
       <PageShell topVariant="back" topTitle={t("admin_panel")}>
         <div className="px-margin-main py-16 text-center">
@@ -92,6 +93,29 @@ function AdminPage() {
       </PageShell>
     );
   }
+
+  // Waiting for cryptographic verification of Telegram initData.
+  if (serverAdmin === null) {
+    return (
+      <PageShell topVariant="back" topTitle={t("admin_panel")}>
+        <div className="px-margin-main py-16 text-center text-on-surface-variant">
+          {t("loading")}
+        </div>
+      </PageShell>
+    );
+  }
+
+  if (serverAdmin === false) {
+    return (
+      <PageShell topVariant="back" topTitle={t("admin_panel")}>
+        <div className="px-margin-main py-16 text-center">
+          <Icon name="lock" style={{ fontSize: 48 }} className="text-on-surface-variant" />
+          <p className="mt-4 text-on-surface-variant">Verification failed</p>
+        </div>
+      </PageShell>
+    );
+  }
+
 
   const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
 
