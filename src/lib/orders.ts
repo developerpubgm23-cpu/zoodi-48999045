@@ -44,7 +44,7 @@ export interface OrderRecord {
   total: number;
   status: OrderStatus;
   payment_url?: string | null;
-  inpay_invoice_id?: string | null;
+  inpay_order_id?: string | null;
   created_at?: unknown;
   updated_at?: unknown;
 }
