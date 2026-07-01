@@ -1,23 +1,11 @@
-// Firestore client helpers for orders
-import {
-  collection,
-  doc,
-  addDoc,
-  getDoc,
-  getDocs,
-  query,
-  where,
-  orderBy,
-  updateDoc,
-  serverTimestamp,
-  onSnapshot,
-  type Unsubscribe,
-} from "firebase/firestore";
-import { db } from "./firebase";
+import { createServerFn } from "@tanstack/react-start";
+import type { Json, TablesUpdate } from "@/integrations/supabase/types";
+import { ADMIN_TELEGRAM_ID } from "./app-config";
 
-export type OrderStatus = "pending" | "paid" | "shipped" | "delivered" | "cancelled";
+export type OrderStatus = "pending" | "paid" | "processing" | "shipped" | "delivered" | "cancelled";
 export type PaymentMethod = "cash" | "click" | "payme";
 export type DeliveryMethod = "courier" | "self_pickup";
+export type OrderPriority = "normal" | "urgent";
 
 export interface OrderItem {
   productId: string;
@@ -27,10 +15,22 @@ export interface OrderItem {
   quantity: number;
 }
 
+export interface OrderStatusEvent {
+  id: string;
+  order_id: string;
+  previous_status: OrderStatus | null;
+  new_status: OrderStatus;
+  note: string;
+  actor_telegram_id: number | null;
+  created_at: string;
+}
+
 export interface OrderRecord {
-  id?: string;
+  id: string;
   telegram_id: number | null;
-  username: string | null;
+  telegram_username: string | null;
+  telegram_first_name: string | null;
+  telegram_last_name: string | null;
   customer_name: string;
   phone: string;
   address: string;
@@ -43,60 +43,247 @@ export interface OrderRecord {
   discount: number;
   total: number;
   status: OrderStatus;
-  payment_url?: string | null;
-  inpay_order_id?: string | null;
-  created_at?: unknown;
-  updated_at?: unknown;
+  payment_url: string | null;
+  inpay_order_id: string | null;
+  admin_note: string;
+  priority: OrderPriority;
+  source: string;
+  created_at: string;
+  updated_at: string;
+  status_events?: OrderStatusEvent[];
 }
 
-const COL = "orders";
+export type CreateOrderInput = Omit<
+  OrderRecord,
+  "id" | "created_at" | "updated_at" | "admin_note" | "priority" | "source" | "status_events"
+> & {
+  telegram_init_data?: string;
+};
 
-export async function createOrder(order: Omit<OrderRecord, "id" | "created_at" | "updated_at">): Promise<string> {
-  const ref = await addDoc(collection(db(), COL), {
-    ...order,
-    created_at: serverTimestamp(),
-    updated_at: serverTimestamp(),
-  });
-  return ref.id;
+const STATUSES: OrderStatus[] = ["pending", "paid", "processing", "shipped", "delivered", "cancelled"];
+const PAYMENT_METHODS: PaymentMethod[] = ["cash", "click", "payme"];
+const DELIVERY_METHODS: DeliveryMethod[] = ["courier", "self_pickup"];
+const PRIORITIES: OrderPriority[] = ["normal", "urgent"];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-export async function updateOrder(id: string, patch: Partial<OrderRecord>): Promise<void> {
-  await updateDoc(doc(db(), COL, id), { ...patch, updated_at: serverTimestamp() });
-}
-
-export async function getOrder(id: string): Promise<OrderRecord | null> {
-  const snap = await getDoc(doc(db(), COL, id));
-  if (!snap.exists()) return null;
-  return { id: snap.id, ...(snap.data() as Omit<OrderRecord, "id">) };
-}
-
-export async function listOrdersByTelegramId(telegramId: number): Promise<OrderRecord[]> {
-  const q = query(
-    collection(db(), COL),
-    where("telegram_id", "==", telegramId),
-    orderBy("created_at", "desc"),
+function isOrderItem(value: unknown): value is OrderItem {
+  return (
+    isRecord(value) &&
+    typeof value.productId === "string" &&
+    typeof value.title === "string" &&
+    typeof value.image === "string" &&
+    typeof value.price === "number" &&
+    value.price >= 0 &&
+    typeof value.quantity === "number" &&
+    value.quantity > 0
   );
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<OrderRecord, "id">) }));
 }
 
-export function subscribeAllOrders(cb: (orders: OrderRecord[]) => void): Unsubscribe {
-  const q = query(collection(db(), COL), orderBy("created_at", "desc"));
-  return onSnapshot(q, (snap) => {
-    cb(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<OrderRecord, "id">) })));
-  });
+function normalizeOrder(row: Record<string, unknown>): OrderRecord {
+  return {
+    id: String(row.id),
+    telegram_id: row.telegram_id == null ? null : Number(row.telegram_id),
+    telegram_username: row.telegram_username == null ? null : String(row.telegram_username),
+    telegram_first_name: row.telegram_first_name == null ? null : String(row.telegram_first_name),
+    telegram_last_name: row.telegram_last_name == null ? null : String(row.telegram_last_name),
+    customer_name: String(row.customer_name ?? ""),
+    phone: String(row.phone ?? ""),
+    address: String(row.address ?? ""),
+    comment: String(row.comment ?? ""),
+    delivery_method: DELIVERY_METHODS.includes(row.delivery_method as DeliveryMethod)
+      ? (row.delivery_method as DeliveryMethod)
+      : "courier",
+    delivery_time: String(row.delivery_time ?? ""),
+    payment_method: PAYMENT_METHODS.includes(row.payment_method as PaymentMethod)
+      ? (row.payment_method as PaymentMethod)
+      : "cash",
+    items: Array.isArray(row.items) ? row.items.filter(isOrderItem) : [],
+    subtotal: Number(row.subtotal ?? 0),
+    discount: Number(row.discount ?? 0),
+    total: Number(row.total ?? 0),
+    status: STATUSES.includes(row.status as OrderStatus) ? (row.status as OrderStatus) : "pending",
+    payment_url: row.payment_url == null ? null : String(row.payment_url),
+    inpay_order_id: row.inpay_order_id == null ? null : String(row.inpay_order_id),
+    admin_note: String(row.admin_note ?? ""),
+    priority: PRIORITIES.includes(row.priority as OrderPriority) ? (row.priority as OrderPriority) : "normal",
+    source: String(row.source ?? "telegram-mini-app"),
+    created_at: String(row.created_at ?? ""),
+    updated_at: String(row.updated_at ?? ""),
+  };
 }
 
-export function subscribeOrdersByTelegramId(
-  telegramId: number,
-  cb: (orders: OrderRecord[]) => void,
-): Unsubscribe {
-  const q = query(
-    collection(db(), COL),
-    where("telegram_id", "==", telegramId),
-    orderBy("created_at", "desc"),
-  );
-  return onSnapshot(q, (snap) => {
-    cb(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<OrderRecord, "id">) })));
-  });
+async function verifyUser(initData: string, expectedTelegramId?: number) {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (!botToken) throw new Error("Telegram bot token sozlanmagan");
+  const { verifyTelegramInitDataValue } = await import("./telegram-auth.server");
+  const result = verifyTelegramInitDataValue(initData, botToken);
+  if (!result.ok || !result.user) throw new Error("Telegram tekshiruvi muvaffaqiyatsiz");
+  if (expectedTelegramId && result.user.id !== expectedTelegramId) throw new Error("Telegram ID mos kelmadi");
+  return result.user;
 }
+
+async function verifyAdmin(initData: string) {
+  const user = await verifyUser(initData);
+  const adminId = Number(process.env.ADMIN_TELEGRAM_ID || ADMIN_TELEGRAM_ID);
+  if (user.id !== adminId) throw new Error("Admin ruxsati yo'q");
+  return user.id;
+}
+
+export const createOrder = createServerFn({ method: "POST" })
+  .inputValidator((input: CreateOrderInput) => {
+    if (!input || typeof input !== "object") throw new Error("Buyurtma ma'lumotlari kerak");
+    if (!input.customer_name?.trim()) throw new Error("Mijoz ismi kerak");
+    if (!input.phone?.trim()) throw new Error("Telefon raqami kerak");
+    if (!DELIVERY_METHODS.includes(input.delivery_method)) throw new Error("Yetkazish usuli noto'g'ri");
+    if (!PAYMENT_METHODS.includes(input.payment_method)) throw new Error("To'lov usuli noto'g'ri");
+    if (!Array.isArray(input.items) || input.items.length === 0 || !input.items.every(isOrderItem)) {
+      throw new Error("Mahsulotlar ro'yxati noto'g'ri");
+    }
+    if (typeof input.total !== "number" || input.total < 0) throw new Error("Buyurtma summasi noto'g'ri");
+    return input;
+  })
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    let verifiedUser:
+      | { id: number; first_name?: string; last_name?: string; username?: string }
+      | null = null;
+    if (data.telegram_init_data) {
+      try {
+        verifiedUser = await verifyUser(data.telegram_init_data, data.telegram_id ?? undefined);
+      } catch {
+        verifiedUser = null;
+      }
+    }
+
+    const { data: inserted, error } = await supabaseAdmin
+      .from("orders")
+      .insert({
+        telegram_id: verifiedUser?.id ?? data.telegram_id,
+        telegram_username: verifiedUser?.username ?? data.telegram_username,
+        telegram_first_name: verifiedUser?.first_name ?? data.telegram_first_name,
+        telegram_last_name: verifiedUser?.last_name ?? data.telegram_last_name,
+        customer_name: data.customer_name.trim(),
+        phone: data.phone.trim(),
+        address: data.address?.trim() ?? "",
+        comment: data.comment?.trim() ?? "",
+        delivery_method: data.delivery_method,
+        delivery_time: data.delivery_time ?? "",
+        payment_method: data.payment_method,
+        items: data.items as unknown as Json,
+        subtotal: data.subtotal,
+        discount: data.discount,
+        total: data.total,
+        status: "pending",
+        payment_url: data.payment_url ?? null,
+        inpay_order_id: data.inpay_order_id ?? null,
+      })
+      .select("id")
+      .single();
+
+    if (error || !inserted) throw new Error(error?.message ?? "Buyurtma saqlanmadi");
+    return inserted.id;
+  });
+
+export const setOrderPayment = createServerFn({ method: "POST" })
+  .inputValidator((input: { id: string; payment_url: string; inpay_order_id: string | null }) => {
+    if (!input?.id) throw new Error("order id required");
+    if (!input.payment_url?.startsWith("http")) throw new Error("payment url required");
+    return input;
+  })
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("orders")
+      .update({ payment_url: data.payment_url, inpay_order_id: data.inpay_order_id })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true } as const;
+  });
+
+export const listOrdersByTelegramId = createServerFn({ method: "POST" })
+  .inputValidator((input: { telegramId: number; initData: string }) => {
+    if (!input || typeof input.telegramId !== "number") throw new Error("telegramId required");
+    if (!input.initData) throw new Error("initData required");
+    return input;
+  })
+  .handler(async ({ data }) => {
+    await verifyUser(data.initData, data.telegramId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin
+      .from("orders")
+      .select("*")
+      .eq("telegram_id", data.telegramId)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error(error.message);
+    return (rows ?? []).map((row) => normalizeOrder(row as Record<string, unknown>));
+  });
+
+export const listAllOrders = createServerFn({ method: "POST" })
+  .inputValidator((input: { initData: string }) => {
+    if (!input?.initData) throw new Error("initData required");
+    return input;
+  })
+  .handler(async ({ data }) => {
+    await verifyAdmin(data.initData);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin
+      .from("orders")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (error) throw new Error(error.message);
+    return (rows ?? []).map((row) => normalizeOrder(row as Record<string, unknown>));
+  });
+
+export const updateOrderAdmin = createServerFn({ method: "POST" })
+  .inputValidator(
+    (input: {
+      initData: string;
+      id: string;
+      status?: OrderStatus;
+      admin_note?: string;
+      priority?: OrderPriority;
+    }) => {
+      if (!input?.initData) throw new Error("initData required");
+      if (!input.id) throw new Error("order id required");
+      if (input.status && !STATUSES.includes(input.status)) throw new Error("invalid status");
+      if (input.priority && !PRIORITIES.includes(input.priority)) throw new Error("invalid priority");
+      return input;
+    },
+  )
+  .handler(async ({ data }) => {
+    const actorId = await verifyAdmin(data.initData);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: current, error: currentError } = await supabaseAdmin
+      .from("orders")
+      .select("status")
+      .eq("id", data.id)
+      .single();
+    if (currentError || !current) throw new Error(currentError?.message ?? "Buyurtma topilmadi");
+
+    const patch: TablesUpdate<"orders"> = {};
+    if (data.status) patch.status = data.status;
+    if (typeof data.admin_note === "string") patch.admin_note = data.admin_note;
+    if (data.priority) patch.priority = data.priority;
+
+    const { error } = await supabaseAdmin.from("orders").update(patch).eq("id", data.id);
+    if (error) throw new Error(error.message);
+
+    if (data.status && data.status !== current.status) {
+      await supabaseAdmin.from("order_status_events").insert({
+        order_id: data.id,
+        previous_status: current.status,
+        new_status: data.status,
+        note: data.admin_note ?? "",
+        actor_telegram_id: actorId,
+      });
+    }
+
+    return { ok: true } as const;
+  });

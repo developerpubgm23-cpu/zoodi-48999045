@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { useServerFn } from "@tanstack/react-start";
@@ -10,8 +10,8 @@ import { PRODUCTS, type Product } from "@/lib/products";
 import { clearCart, useCart } from "@/lib/cart-store";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { useTelegramUser, openExternal } from "@/lib/telegram";
-import { createOrder, type PaymentMethod, type DeliveryMethod } from "@/lib/orders";
+import { useTelegramUser, useTelegramInitData, openExternal } from "@/lib/telegram";
+import { createOrder, setOrderPayment, type PaymentMethod, type DeliveryMethod } from "@/lib/orders";
 import { createInpayInvoice } from "@/lib/inpay.functions";
 
 const searchSchema = z.object({
@@ -34,6 +34,9 @@ function CheckoutPage() {
   const { productId } = Route.useSearch();
   const cart = useCart();
   const tgUser = useTelegramUser();
+  const initData = useTelegramInitData();
+  const createOrderFn = useServerFn(createOrder);
+  const setPaymentFn = useServerFn(setOrderPayment);
   const invokeInpay = useServerFn(createInpayInvoice);
 
   const items: { product: Product; quantity: number }[] = useMemo(() => {
@@ -69,6 +72,10 @@ function CheckoutPage() {
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    if (!name && defaultName) setName(defaultName);
+  }, [defaultName, name]);
+
   const discount = promoApplied ? Math.round(subtotal * 0.05) : 0;
   const total = subtotal - discount;
 
@@ -93,9 +100,13 @@ function CheckoutPage() {
 
     setBusy(true);
     try {
-      const orderPromise = createOrder({
+      const orderId = await createOrderFn({
+        data: {
+        telegram_init_data: initData,
         telegram_id: tgUser?.id ?? null,
-        username: tgUser?.username ?? null,
+        telegram_username: tgUser?.username ?? null,
+        telegram_first_name: tgUser?.first_name ?? null,
+        telegram_last_name: tgUser?.last_name ?? null,
         customer_name: name.trim(),
         phone: phone.trim(),
         address: address.trim(),
@@ -116,21 +127,8 @@ function CheckoutPage() {
         status: "pending",
         payment_url: null,
         inpay_order_id: null,
+        },
       });
-      const orderId = await Promise.race([
-        orderPromise,
-        new Promise<string>((_, reject) =>
-          setTimeout(
-            () =>
-              reject(
-                new Error(
-                  "Firestore ulanmadi (10s timeout). Firebase konsolida 'zoodidata' loyihasi uchun Firestore API'ni yoqing: https://console.developers.google.com/apis/api/firestore.googleapis.com/overview?project=zoodidata",
-                ),
-              ),
-            10000,
-          ),
-        ),
-      ]);
 
       if (!productId) clearCart();
 
@@ -150,11 +148,12 @@ function CheckoutPage() {
           },
         });
 
-        // Persist payment url + inpay order id
-        const { updateOrder } = await import("@/lib/orders");
-        await updateOrder(orderId, {
-          payment_url: invoice.url,
-          inpay_order_id: invoice.inpayOrderId,
+        await setPaymentFn({
+          data: {
+            id: orderId,
+            payment_url: invoice.url,
+            inpay_order_id: invoice.inpayOrderId,
+          },
         });
 
         openExternal(invoice.url);

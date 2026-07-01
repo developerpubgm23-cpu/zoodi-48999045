@@ -139,7 +139,7 @@
   --color-border: var(--outline-variant);
   --color-input: var(--outline-variant);
   --color-ring: var(--primary);
-  --color-pure-white: #ffffff;
+  --color-pure-white: var(--pure-white);
 
   --color-card: var(--surface-container-lowest);
   --color-card-foreground: var(--on-surface);
@@ -207,6 +207,7 @@
 
   --outline: oklch(0.55 0.03 290);
   --outline-variant: oklch(0.84 0.02 290);
+  --pure-white: oklch(1 0 0);
 
   --radius: 0.5rem;
 
@@ -229,6 +230,7 @@
   --on-surface-variant: oklch(0.78 0.02 290);
   --on-background: oklch(0.96 0.003 60);
   --outline-variant: oklch(1 0 0 / 12%);
+  --pure-white: oklch(0.18 0.01 280);
 }
 
 @layer base {
