@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { ADMIN_TELEGRAM_ID } from "./firebase";
+import { ADMIN_TELEGRAM_ID } from "./app-config";
 
 export interface TgUser {
   id: number;

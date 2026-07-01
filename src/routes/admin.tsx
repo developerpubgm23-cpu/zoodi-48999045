@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { PageShell } from "@/components/zoodi/PageShell";
 import { Icon } from "@/components/zoodi/Icon";
@@ -9,8 +9,9 @@ import { cn } from "@/lib/utils";
 import { useTelegramUser, useTelegramInitData, isAdmin } from "@/lib/telegram";
 import { verifyTelegramInitData } from "@/lib/telegram-auth.functions";
 import {
-  subscribeAllOrders,
-  updateOrder,
+  listAllOrders,
+  updateOrderAdmin,
+  type OrderPriority,
   type OrderRecord,
   type OrderStatus,
 } from "@/lib/orders";
@@ -20,11 +21,12 @@ export const Route = createFileRoute("/admin")({
   component: AdminPage,
 });
 
-const STATUSES: OrderStatus[] = ["pending", "paid", "shipped", "delivered", "cancelled"];
+const STATUSES: OrderStatus[] = ["pending", "paid", "processing", "shipped", "delivered", "cancelled"];
 
 const STATUS_LABEL_KEYS: Record<OrderStatus, TKey> = {
   pending: "pending_payment",
   paid: "paid",
+  processing: "processing",
   shipped: "in_transit",
   delivered: "delivered_label",
   cancelled: "cancelled",
@@ -36,19 +38,19 @@ function AdminPage() {
   const tgUser = useTelegramUser();
   const initData = useTelegramInitData();
   const verify = useServerFn(verifyTelegramInitData);
+  const fetchOrders = useServerFn(listAllOrders);
   const clientAdmin = isAdmin(tgUser);
-  // Server-side cryptographic verification of Telegram initData. Until it
-  // returns ok, we don't subscribe to orders — prevents spoofed admin access.
   const [serverAdmin, setServerAdmin] = useState<boolean | null>(null);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [filter, setFilter] = useState<OrderStatus | "all">("all");
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     if (!clientAdmin || !initData) return;
     let cancelled = false;
     verify({ data: { initData } })
-      .then((r) => {
-        if (!cancelled) setServerAdmin(r.ok && r.isAdmin);
+      .then((result) => {
+        if (!cancelled) setServerAdmin(result.ok && result.isAdmin);
       })
       .catch(() => {
         if (!cancelled) setServerAdmin(false);
@@ -58,24 +60,54 @@ function AdminPage() {
     };
   }, [clientAdmin, initData, verify]);
 
+  const refresh = async () => {
+    if (!serverAdmin || !initData) return;
+    const rows = await fetchOrders({ data: { initData } });
+    setOrders(rows);
+  };
+
   useEffect(() => {
-    if (!serverAdmin) return;
-    const unsub = subscribeAllOrders(setOrders);
-    return () => unsub();
-  }, [serverAdmin]);
+    if (!serverAdmin || !initData) return;
+    let active = true;
+    const load = async () => {
+      try {
+        const rows = await fetchOrders({ data: { initData } });
+        if (active) setOrders(rows);
+      } catch (error) {
+        console.error(error);
+      }
+    };
+    load();
+    const interval = window.setInterval(load, 10000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [fetchOrders, initData, serverAdmin]);
 
-  // Wait for Telegram user to load
-  if (!tgUser) {
-    return (
-      <PageShell topVariant="back" topTitle={t("admin_panel")}>
-        <div className="px-margin-main py-16 text-center text-on-surface-variant">
-          {t("loading")}
-        </div>
-      </PageShell>
-    );
-  }
+  const stats = useMemo(() => {
+    const today = new Date().toDateString();
+    return {
+      all: orders.length,
+      today: orders.filter((order) => new Date(order.created_at).toDateString() === today).length,
+      revenue: orders.filter((order) => order.status !== "cancelled").reduce((sum, order) => sum + order.total, 0),
+      urgent: orders.filter((order) => order.priority === "urgent").length,
+    };
+  }, [orders]);
 
-  // Client-side gate first; if not even the configured ID, deny immediately.
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return orders.filter((order) => {
+      const matchesStatus = filter === "all" || order.status === filter;
+      const searchable = [order.id, order.customer_name, order.phone, order.telegram_username ?? "", order.address]
+        .join(" ")
+        .toLowerCase();
+      return matchesStatus && (!q || searchable.includes(q));
+    });
+  }, [filter, orders, query]);
+
+  if (!tgUser) return <StateScreen title={t("admin_panel")} text={t("loading")} />;
+
   if (!clientAdmin) {
     return (
       <PageShell topVariant="back" topTitle={t("admin_panel")}>
@@ -94,52 +126,41 @@ function AdminPage() {
     );
   }
 
-  // Waiting for cryptographic verification of Telegram initData.
-  if (serverAdmin === null) {
-    return (
-      <PageShell topVariant="back" topTitle={t("admin_panel")}>
-        <div className="px-margin-main py-16 text-center text-on-surface-variant">
-          {t("loading")}
-        </div>
-      </PageShell>
-    );
-  }
-
-  if (serverAdmin === false) {
-    return (
-      <PageShell topVariant="back" topTitle={t("admin_panel")}>
-        <div className="px-margin-main py-16 text-center">
-          <Icon name="lock" style={{ fontSize: 48 }} className="text-on-surface-variant" />
-          <p className="mt-4 text-on-surface-variant">Verification failed</p>
-        </div>
-      </PageShell>
-    );
-  }
-
-
-  const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
+  if (serverAdmin === null) return <StateScreen title={t("admin_panel")} text={t("loading")} />;
+  if (serverAdmin === false) return <StateScreen title={t("admin_panel")} icon="lock" text="Verification failed" />;
 
   return (
     <PageShell topVariant="back" topTitle={t("admin_panel")}>
       <div className="space-y-stack-lg px-margin-main py-stack-md">
-        <section className="grid grid-cols-3 gap-2">
-          <Stat label={t("all_orders")} value={orders.length} />
-          <Stat label={t("pending")} value={orders.filter((o) => o.status === "pending").length} />
-          <Stat label={t("delivered")} value={orders.filter((o) => o.status === "delivered").length} />
+        <section className="grid grid-cols-2 gap-2">
+          <Stat icon="receipt_long" label={t("all_orders")} value={stats.all} />
+          <Stat icon="today" label={t("today_orders")} value={stats.today} />
+          <Stat icon="payments" label={t("revenue")} value={formatSom(stats.revenue)} />
+          <Stat icon="priority_high" label={t("urgent")} value={stats.urgent} />
         </section>
+
+        <label className="relative block">
+          <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t("search_orders")}
+            className="w-full rounded-xl border border-outline-variant bg-pure-white py-3 pl-11 pr-4 text-sm text-on-surface focus:border-primary focus:outline-none"
+          />
+        </label>
 
         <div className="no-scrollbar flex gap-2 overflow-x-auto pb-2">
           <FilterPill active={filter === "all"} onClick={() => setFilter("all")}>{t("all")}</FilterPill>
-          {STATUSES.map((s) => (
-            <FilterPill key={s} active={filter === s} onClick={() => setFilter(s)}>
-              {t(STATUS_LABEL_KEYS[s])}
+          {STATUSES.map((status) => (
+            <FilterPill key={status} active={filter === status} onClick={() => setFilter(status)}>
+              {t(STATUS_LABEL_KEYS[status])}
             </FilterPill>
           ))}
         </div>
 
         <div className="space-y-3">
           {filtered.map((order) => (
-            <AdminOrderCard key={order.id} order={order} />
+            <AdminOrderCard key={order.id} initData={initData} order={order} onSaved={refresh} />
           ))}
           {filtered.length === 0 && (
             <div className="rounded-xl border border-outline-variant bg-pure-white p-8 text-center text-on-surface-variant">
@@ -152,16 +173,30 @@ function AdminPage() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function StateScreen({ title, text, icon }: { title: string; text: string; icon?: string }) {
   return (
-    <div className="rounded-xl border border-outline-variant bg-pure-white p-3 text-center">
-      <p className="text-xs text-on-surface-variant">{label}</p>
+    <PageShell topVariant="back" topTitle={title}>
+      <div className="px-margin-main py-16 text-center text-on-surface-variant">
+        {icon && <Icon name={icon} style={{ fontSize: 48 }} className="mb-4" />}
+        {text}
+      </div>
+    </PageShell>
+  );
+}
+
+function Stat({ icon, label, value }: { icon: string; label: string; value: number | string }) {
+  return (
+    <div className="rounded-xl border border-outline-variant bg-pure-white p-3">
+      <div className="mb-2 flex items-center gap-2 text-on-surface-variant">
+        <Icon name={icon} style={{ fontSize: 18 }} />
+        <p className="text-xs">{label}</p>
+      </div>
       <p className="font-headline-md text-headline-md text-primary">{value}</p>
     </div>
   );
 }
 
-function FilterPill({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+function FilterPill({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -176,18 +211,36 @@ function FilterPill({ active, onClick, children }: { active: boolean; onClick: (
   );
 }
 
-function AdminOrderCard({ order }: { order: OrderRecord }) {
+function AdminOrderCard({
+  initData,
+  order,
+  onSaved,
+}: {
+  initData: string;
+  order: OrderRecord;
+  onSaved: () => Promise<void>;
+}) {
   const t = useT();
+  const saveOrder = useServerFn(updateOrderAdmin);
   const [status, setStatus] = useState<OrderStatus>(order.status);
+  const [priority, setPriority] = useState<OrderPriority>(order.priority);
+  const [note, setNote] = useState(order.admin_note);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => setStatus(order.status), [order.status]);
+  useEffect(() => {
+    setStatus(order.status);
+    setPriority(order.priority);
+    setNote(order.admin_note);
+  }, [order.admin_note, order.priority, order.status]);
+
+  const dirty = status !== order.status || priority !== order.priority || note !== order.admin_note;
 
   const save = async () => {
-    if (!order.id || status === order.status) return;
+    if (!dirty) return;
     setSaving(true);
     try {
-      await updateOrder(order.id, { status });
+      await saveOrder({ data: { initData, id: order.id, status, priority, admin_note: note } });
+      await onSaved();
     } finally {
       setSaving(false);
     }
@@ -195,34 +248,47 @@ function AdminOrderCard({ order }: { order: OrderRecord }) {
 
   return (
     <div className="rounded-xl border border-outline-variant bg-pure-white p-4 shadow-sm">
-      <div className="flex items-start justify-between border-b border-surface-variant pb-3">
+      <div className="flex items-start justify-between gap-3 border-b border-surface-variant pb-3">
         <div>
-          <p className="font-label-lg text-label-lg text-on-surface">
-            #{order.id?.slice(0, 8).toUpperCase()}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-label-lg text-label-lg text-on-surface">#{order.id.slice(0, 8).toUpperCase()}</p>
+            {order.priority === "urgent" && (
+              <span className="rounded-full bg-error-container px-2 py-0.5 text-xs font-bold text-on-error-container">
+                {t("urgent")}
+              </span>
+            )}
+          </div>
           <p className="font-label-sm text-label-sm text-on-surface-variant">
-            {t("customer")}: {order.customer_name}
+            {new Date(order.created_at).toLocaleString("ru-RU")}
           </p>
-          <p className="font-label-sm text-label-sm text-on-surface-variant">
-            {order.phone} {order.username ? `· @${order.username}` : ""}
-          </p>
-          {order.address && (
-            <p className="font-label-sm text-label-sm text-on-surface-variant">
-              {order.address}
-            </p>
-          )}
         </div>
-        <p className="font-headline-md text-headline-md text-primary">
-          {formatSom(order.total)}
-        </p>
+        <p className="font-headline-md text-headline-md whitespace-nowrap text-primary">{formatSom(order.total)}</p>
+      </div>
+
+      <div className="grid gap-3 border-b border-surface-variant py-3 text-sm">
+        <InfoBlock
+          icon="person"
+          title={t("customer_info")}
+          lines={[
+            order.customer_name,
+            `${order.phone}${order.telegram_username ? ` · @${order.telegram_username}` : ""}`,
+            order.telegram_id ? `Telegram ID: ${order.telegram_id}` : "",
+          ]}
+        />
+        <InfoBlock
+          icon="local_shipping"
+          title={t("delivery_info")}
+          lines={[t(order.delivery_method === "courier" ? "courier" : "self_pickup"), order.address, order.comment]}
+        />
       </div>
 
       <div className="my-3 space-y-1">
-        {order.items.map((it) => (
-          <div key={it.productId} className="flex justify-between text-sm">
-            <span className="line-clamp-1 text-on-surface">{it.title} × {it.quantity}</span>
+        <p className="text-xs font-bold uppercase text-on-surface-variant">{t("order_items")}</p>
+        {order.items.map((item) => (
+          <div key={item.productId} className="flex justify-between text-sm">
+            <span className="line-clamp-1 text-on-surface">{item.title} × {item.quantity}</span>
             <span className="ml-2 whitespace-nowrap text-on-surface-variant">
-              {formatSom(it.price * it.quantity)}
+              {formatSom(item.price * item.quantity)}
             </span>
           </div>
         ))}
@@ -234,40 +300,70 @@ function AdminOrderCard({ order }: { order: OrderRecord }) {
           {order.payment_method}
         </span>
         {order.payment_url && (
-          <a
-            href={order.payment_url}
-            target="_blank"
-            rel="noreferrer"
-            className="text-xs text-primary underline"
-          >
+          <a href={order.payment_url} target="_blank" rel="noreferrer" className="text-xs text-primary underline">
             {t("open_payment")}
           </a>
         )}
       </div>
 
-      <div className="mt-3 flex items-end gap-2 border-t border-surface-variant pt-3">
-        <label className="flex-1 text-sm">
-          <span className="block text-xs text-on-surface-variant">{t("change_status")}</span>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as OrderStatus)}
-            className="mt-1 w-full rounded-xl border border-outline-variant bg-surface-container-low px-3 py-2 text-sm focus:border-primary focus:outline-none"
-          >
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {t(STATUS_LABEL_KEYS[s])}
-              </option>
-            ))}
-          </select>
+      <div className="mt-3 grid gap-3 border-t border-surface-variant pt-3">
+        <div className="grid grid-cols-2 gap-2">
+          <label className="text-sm">
+            <span className="block text-xs text-on-surface-variant">{t("change_status")}</span>
+            <select
+              value={status}
+              onChange={(event) => setStatus(event.target.value as OrderStatus)}
+              className="mt-1 w-full rounded-xl border border-outline-variant bg-surface-container-low px-3 py-2 text-sm focus:border-primary focus:outline-none"
+            >
+              {STATUSES.map((item) => (
+                <option key={item} value={item}>{t(STATUS_LABEL_KEYS[item])}</option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="block text-xs text-on-surface-variant">{t("priority")}</span>
+            <select
+              value={priority}
+              onChange={(event) => setPriority(event.target.value as OrderPriority)}
+              className="mt-1 w-full rounded-xl border border-outline-variant bg-surface-container-low px-3 py-2 text-sm focus:border-primary focus:outline-none"
+            >
+              <option value="normal">{t("normal")}</option>
+              <option value="urgent">{t("urgent")}</option>
+            </select>
+          </label>
+        </div>
+        <label className="text-sm">
+          <span className="block text-xs text-on-surface-variant">{t("admin_note")}</span>
+          <textarea
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            rows={2}
+            maxLength={500}
+            className="mt-1 w-full resize-none rounded-xl border border-outline-variant bg-surface-container-low px-3 py-2 text-sm focus:border-primary focus:outline-none"
+          />
         </label>
         <button
           type="button"
           onClick={save}
-          disabled={saving || status === order.status}
+          disabled={saving || !dirty}
           className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-50"
         >
-          {t("update")}
+          {saving ? t("loading") : t("save_changes")}
         </button>
+      </div>
+    </div>
+  );
+}
+
+function InfoBlock({ icon, title, lines }: { icon: string; title: string; lines: string[] }) {
+  return (
+    <div className="flex gap-2">
+      <Icon name={icon} className="mt-0.5 text-primary" style={{ fontSize: 18 }} />
+      <div>
+        <p className="text-xs font-bold uppercase text-on-surface-variant">{title}</p>
+        {lines.filter(Boolean).map((line) => (
+          <p key={line} className="text-on-surface">{line}</p>
+        ))}
       </div>
     </div>
   );

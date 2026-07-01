@@ -1,24 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  collection,
-  getDocs,
-  query,
-  where,
-  updateDoc,
-  doc,
-  serverTimestamp,
-} from "firebase/firestore";
-import { db } from "@/lib/firebase";
 
 // inPAY.uz webhook receiver.
-// Docs: https://inpay.uz/api/  (Webhook notifications section)
-// Body example:
-//   { amount: "15000.00", status: "success"|"failed",
-//     order_id: "1ff2f5...", transaction_id: 149, created_at: "..." }
-//
-// We respond 200 OK so inPAY does not retry; we find the matching local order by
-// `inpay_order_id` and update status.
-
+// Body example: { order_id, status: "success"|"failed"|"cancelled", transaction_id }
 export const Route = createFileRoute("/api/public/inpay/webhook")({
   server: {
     handlers: {
@@ -27,7 +10,7 @@ export const Route = createFileRoute("/api/public/inpay/webhook")({
           order_id?: string;
           status?: string;
           amount?: string | number;
-          transaction_id?: number;
+          transaction_id?: number | string;
         };
         try {
           payload = await request.json();
@@ -35,34 +18,39 @@ export const Route = createFileRoute("/api/public/inpay/webhook")({
           return new Response("Invalid JSON", { status: 400 });
         }
 
-        if (!payload?.order_id) {
-          return new Response("OK", { status: 200 });
-        }
+        if (!payload?.order_id) return new Response("OK", { status: 200 });
 
         try {
-          const snap = await getDocs(
-            query(
-              collection(db(), "orders"),
-              where("inpay_order_id", "==", payload.order_id),
-            ),
-          );
-          if (!snap.empty) {
-            const docRef = snap.docs[0].ref;
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data: rows, error } = await supabaseAdmin
+            .from("orders")
+            .select("id,status")
+            .eq("inpay_order_id", payload.order_id)
+            .limit(1);
+          if (error) throw error;
+
+          const order = rows?.[0];
+          if (order) {
             const newStatus =
               payload.status === "success"
                 ? "paid"
                 : payload.status === "failed" || payload.status === "cancelled"
                   ? "cancelled"
                   : "pending";
-            await updateDoc(doc(db(), "orders", docRef.id), {
-              status: newStatus,
-              updated_at: serverTimestamp(),
-              inpay_payload: payload as unknown as Record<string, unknown>,
-            });
+
+            await supabaseAdmin.from("orders").update({ status: newStatus }).eq("id", order.id);
+            if (newStatus !== order.status) {
+              await supabaseAdmin.from("order_status_events").insert({
+                order_id: order.id,
+                previous_status: order.status,
+                new_status: newStatus,
+                note: `inPAY ${payload.transaction_id ?? ""}`.trim(),
+                actor_telegram_id: null,
+              });
+            }
           }
-        } catch (e) {
-          console.error("inpay webhook error", e);
-          // Still respond 200 to avoid retry storms — log server-side
+        } catch (error) {
+          console.error("inpay webhook error", error);
         }
 
         return new Response("OK", { status: 200 });

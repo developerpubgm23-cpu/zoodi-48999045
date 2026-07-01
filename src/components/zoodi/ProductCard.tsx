@@ -11,7 +11,7 @@ import type { Product } from "@/lib/products";
 import { cn } from "@/lib/utils";
 
 const BADGE_STYLES: Record<string, string> = {
-  new: "bg-error text-pure-white",
+  new: "bg-error text-on-error",
   sale: "bg-primary text-on-primary",
   hot: "bg-tertiary text-on-tertiary",
 };

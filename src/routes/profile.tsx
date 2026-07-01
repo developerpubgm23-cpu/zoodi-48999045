@@ -5,18 +5,20 @@ import { Icon } from "@/components/zoodi/Icon";
 import { formatSom } from "@/lib/format";
 import { useT, type TKey, setLang, useLang, type Lang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { useTelegramUser, isAdmin } from "@/lib/telegram";
+import { useTelegramUser, useTelegramInitData, isAdmin } from "@/lib/telegram";
 import {
-  subscribeOrdersByTelegramId,
+  listOrdersByTelegramId,
   type OrderRecord,
   type OrderStatus,
 } from "@/lib/orders";
 import { useServerFn } from "@tanstack/react-start";
 import { askGroq, type ChatMsg } from "@/lib/ai.functions";
+import { setThemeMode, useDarkMode } from "@/lib/theme";
 
 const STATUS_LABEL_KEYS: Record<OrderStatus, TKey> = {
   pending: "pending_payment",
   paid: "paid",
+  processing: "processing",
   shipped: "in_transit",
   delivered: "delivered_label",
   cancelled: "cancelled",
@@ -25,6 +27,7 @@ const STATUS_LABEL_KEYS: Record<OrderStatus, TKey> = {
 const STATUS_CLASS: Record<OrderStatus, string> = {
   pending: "bg-secondary-container text-on-secondary-container",
   paid: "bg-primary-fixed text-primary",
+  processing: "bg-tertiary-fixed text-on-tertiary-fixed",
   shipped: "bg-tertiary-container text-on-tertiary",
   delivered: "bg-primary-fixed text-primary",
   cancelled: "bg-surface-container-high text-on-surface-variant",
@@ -41,19 +44,38 @@ type TabKind = "pending" | "shipped" | "delivered";
 function ProfilePage() {
   const t = useT();
   const tgUser = useTelegramUser();
+  const initData = useTelegramInitData();
   const admin = isAdmin(tgUser);
+  const fetchOrders = useServerFn(listOrdersByTelegramId);
   const [tab, setTab] = useState<TabKind>("pending");
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
 
   useEffect(() => {
-    if (!tgUser?.id) return;
-    const unsub = subscribeOrdersByTelegramId(tgUser.id, setOrders);
-    return () => unsub();
-  }, [tgUser?.id]);
+    if (!tgUser?.id || !initData) {
+      setOrders([]);
+      return;
+    }
+    let active = true;
+    const load = async () => {
+      try {
+        const rows = await fetchOrders({ data: { telegramId: tgUser.id, initData } });
+        if (active) setOrders(rows);
+      } catch (error) {
+        console.error(error);
+        if (active) setOrders([]);
+      }
+    };
+    load();
+    const interval = window.setInterval(load, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [fetchOrders, initData, tgUser?.id]);
 
   const counts = useMemo(() => {
-    const pending = orders.filter((o) => o.status === "pending" || o.status === "paid").length;
+    const pending = orders.filter((o) => o.status === "pending" || o.status === "paid" || o.status === "processing").length;
     const shipped = orders.filter((o) => o.status === "shipped").length;
     const delivered = orders.filter((o) => o.status === "delivered").length;
     return { pending, shipped, delivered };
@@ -66,7 +88,7 @@ function ProfilePage() {
   ];
 
   const visibleOrders = orders.filter((o) => {
-    if (tab === "pending") return o.status === "pending" || o.status === "paid";
+    if (tab === "pending") return o.status === "pending" || o.status === "paid" || o.status === "processing";
     return o.status === tab;
   });
 
@@ -355,7 +377,7 @@ function BottomSheet({ children, onClose }: { children: React.ReactNode; onClose
 function SettingsPanel({ onClose }: { onClose: () => void }) {
   const t = useT();
   const lang = useLang();
-  const [dark, setDark] = useState(false);
+  const dark = useDarkMode();
   const [notif, setNotif] = useState(true);
 
   const langs: { code: Lang; label: string }[] = [
@@ -394,7 +416,7 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
-      <ToggleRow icon="dark_mode" label={t("dark_mode")} value={dark} onChange={setDark} />
+      <ToggleRow icon="dark_mode" label={t("dark_mode")} value={dark} onChange={(next) => setThemeMode(next ? "dark" : "light")} />
       <ToggleRow icon="notifications" label={t("notifications")} value={notif} onChange={setNotif} />
 
       <button
