@@ -16,6 +16,8 @@ import { createInpayInvoice } from "@/lib/inpay.functions";
 
 const searchSchema = z.object({
   productId: fallback(z.string().optional(), undefined),
+  size: fallback(z.string().optional(), undefined),
+  color: fallback(z.string().optional(), undefined),
 });
 
 export const Route = createFileRoute("/checkout")({
@@ -31,7 +33,7 @@ const PROMO_CODE = "ZOODI5";
 function CheckoutPage() {
   const t = useT();
   const navigate = useNavigate();
-  const { productId } = Route.useSearch();
+  const { productId, size, color } = Route.useSearch();
   const cart = useCart();
   const tgUser = useTelegramUser();
   const initData = useTelegramInitData();
@@ -114,13 +116,19 @@ function CheckoutPage() {
         delivery_method: delivery,
         delivery_time: time,
         payment_method: payment,
-        items: items.map(({ product, quantity }) => ({
-          productId: product.id,
-          title: product.title,
-          image: product.images[0],
-          price: product.price,
-          quantity,
-        })),
+        items: items.map(({ product, quantity }) => {
+          const colorObj = color
+            ? product.colors?.find((c) => c.name === color)
+            : undefined;
+          const displayTitle = [product.title, size, color].filter(Boolean).join(" • ");
+          return {
+            productId: product.id,
+            title: displayTitle,
+            image: colorObj?.image ?? product.images[0],
+            price: product.price,
+            quantity,
+          };
+        }),
         subtotal,
         discount,
         total,
