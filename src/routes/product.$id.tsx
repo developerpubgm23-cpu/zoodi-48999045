@@ -1,8 +1,9 @@
-import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
+import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { PageShell } from "@/components/zoodi/PageShell";
 import { Icon } from "@/components/zoodi/Icon";
+import { BuyNowSheet } from "@/components/zoodi/BuyNowSheet";
 import { getProductById } from "@/lib/products.functions";
 import { formatSom } from "@/lib/format";
 import {
@@ -66,6 +67,7 @@ function ProductDetail() {
   const favs = useFavorites();
   const t = useT();
   const [activeIdx, setActiveIdx] = useState(0);
+  const [buyOpen, setBuyOpen] = useState(false);
   const carouselRef = useRef<HTMLDivElement>(null);
 
   if (!product) return null;
@@ -213,15 +215,16 @@ function ProductDetail() {
           <Icon name="shopping_cart" />
           {t("add_to_cart")}
         </button>
-        <Link
-          to="/checkout"
-          search={{ productId: product.id }}
+        <button
+          type="button"
+          onClick={() => setBuyOpen(true)}
           className="font-label-lg text-label-lg flex h-12 flex-[1.5] items-center justify-center rounded-xl bg-primary text-on-primary shadow-lg transition-all active:scale-95"
           style={{ boxShadow: "0 10px 30px -10px oklch(0.42 0.27 295 / 0.4)" }}
         >
           {t("buy_now")}
-        </Link>
+        </button>
       </div>
+      {buyOpen && <BuyNowSheet product={product} onClose={() => setBuyOpen(false)} />}
     </PageShell>
   );
 }

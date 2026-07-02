@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Icon } from "./Icon";
+import { BuyNowSheet } from "./BuyNowSheet";
 import { formatSom } from "@/lib/format";
 import {
   addToCart,
@@ -30,6 +32,7 @@ export function ProductCard({ product }: { product: Product }) {
   const favs = useFavorites();
   const t = useT();
   const isFav = favs.includes(product.id);
+  const [buyOpen, setBuyOpen] = useState(false);
 
   const imageWrapClass =
     product.cardStyle === "contain-light"
@@ -116,15 +119,16 @@ export function ProductCard({ product }: { product: Product }) {
           >
             <Icon name="shopping_cart" style={{ fontSize: 18 }} />
           </button>
-          <Link
-            to="/checkout"
-            search={{ productId: product.id }}
+          <button
+            type="button"
+            onClick={() => setBuyOpen(true)}
             className="font-label-lg text-label-lg flex h-9 flex-1 items-center justify-center rounded-lg bg-primary text-on-primary transition-transform active:scale-95"
           >
             {t("buy_now")}
-          </Link>
+          </button>
         </div>
       </div>
+      {buyOpen && <BuyNowSheet product={product} onClose={() => setBuyOpen(false)} />}
     </article>
   );
 }

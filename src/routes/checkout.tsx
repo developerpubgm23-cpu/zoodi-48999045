@@ -16,6 +16,8 @@ import { createInpayInvoice } from "@/lib/inpay.functions";
 
 const searchSchema = z.object({
   productId: fallback(z.string().optional(), undefined),
+  size: fallback(z.string().optional(), undefined),
+  color: fallback(z.string().optional(), undefined),
 });
 
 export const Route = createFileRoute("/checkout")({
@@ -31,7 +33,7 @@ const PROMO_CODE = "ZOODI5";
 function CheckoutPage() {
   const t = useT();
   const navigate = useNavigate();
-  const { productId } = Route.useSearch();
+  const { productId, size, color } = Route.useSearch();
   const cart = useCart();
   const tgUser = useTelegramUser();
   const initData = useTelegramInitData();
@@ -114,13 +116,19 @@ function CheckoutPage() {
         delivery_method: delivery,
         delivery_time: time,
         payment_method: payment,
-        items: items.map(({ product, quantity }) => ({
-          productId: product.id,
-          title: product.title,
-          image: product.images[0],
-          price: product.price,
-          quantity,
-        })),
+        items: items.map(({ product, quantity }) => {
+          const colorObj = color
+            ? product.colors?.find((c) => c.name === color)
+            : undefined;
+          const displayTitle = [product.title, size, color].filter(Boolean).join(" • ");
+          return {
+            productId: product.id,
+            title: displayTitle,
+            image: colorObj?.image ?? product.images[0],
+            price: product.price,
+            quantity,
+          };
+        }),
         subtotal,
         discount,
         total,
@@ -225,22 +233,27 @@ function CheckoutPage() {
       <div className="space-y-stack-lg px-margin-main py-stack-md">
         <section className="rounded-xl border border-outline-variant bg-pure-white p-4">
           <div className="space-y-3">
-            {items.map(({ product, quantity }) => (
-              <div key={product.id} className="flex gap-3">
-                <div className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg bg-surface-container-low">
-                  <img src={product.images[0]} alt={product.title} className="h-full w-full object-cover" />
-                </div>
-                <div className="flex flex-1 items-center justify-between">
-                  <div>
-                    <p className="font-label-lg text-label-lg line-clamp-1 text-on-surface">{product.title}</p>
-                    <p className="font-label-sm text-label-sm text-on-surface-variant">x{quantity}</p>
+            {items.map(({ product, quantity }) => {
+              const colorObj = color ? product.colors?.find((c) => c.name === color) : undefined;
+              return (
+                <div key={product.id} className="flex gap-3">
+                  <div className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-lg bg-surface-container-low">
+                    <img src={colorObj?.image ?? product.images[0]} alt={product.title} className="h-full w-full object-cover" />
                   </div>
-                  <p className="font-body-lg text-body-lg font-bold text-primary">
-                    {formatSom(product.price * quantity)}
-                  </p>
+                  <div className="flex flex-1 items-center justify-between">
+                    <div>
+                      <p className="font-label-lg text-label-lg line-clamp-1 text-on-surface">{product.title}</p>
+                      <p className="font-label-sm text-label-sm text-on-surface-variant">
+                        x{quantity}{size ? ` • ${size}` : ""}{color ? ` • ${color}` : ""}
+                      </p>
+                    </div>
+                    <p className="font-body-lg text-body-lg font-bold text-primary">
+                      {formatSom(product.price * quantity)}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
