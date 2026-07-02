@@ -119,15 +119,16 @@ export function ProductCard({ product }: { product: Product }) {
           >
             <Icon name="shopping_cart" style={{ fontSize: 18 }} />
           </button>
-          <Link
-            to="/checkout"
-            search={{ productId: product.id }}
+          <button
+            type="button"
+            onClick={() => setBuyOpen(true)}
             className="font-label-lg text-label-lg flex h-9 flex-1 items-center justify-center rounded-lg bg-primary text-on-primary transition-transform active:scale-95"
           >
             {t("buy_now")}
-          </Link>
+          </button>
         </div>
       </div>
+      {buyOpen && <BuyNowSheet product={product} onClose={() => setBuyOpen(false)} />}
     </article>
   );
 }
