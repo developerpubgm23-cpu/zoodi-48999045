@@ -95,6 +95,7 @@ function ProfilePage() {
   const totalSpent = orders
     .filter((o) => o.status !== "cancelled")
     .reduce((s, o) => s + o.total, 0);
+  const cashback = Math.round(totalSpent * 0.02);
 
   const fullName = tgUser
     ? `${tgUser.first_name}${tgUser.last_name ? " " + tgUser.last_name : ""}`
@@ -152,7 +153,7 @@ function ProfilePage() {
               {t("total_earnings")}
             </span>
             <span className="font-headline-md text-headline-md mt-1 text-primary">
-              {formatSom(totalSpent)}
+              {formatSom(cashback)}
             </span>
           </div>
           <div className="flex flex-col justify-between rounded-xl border border-outline-variant bg-pure-white p-4 shadow-sm">
