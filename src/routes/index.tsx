@@ -114,7 +114,7 @@ function HomePage() {
             </p>
           </div>
         ) : (
-          <div className="gap-stack-md grid grid-cols-1">
+          <div className="gap-stack-sm grid grid-cols-2">
             {filtered.map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}
