@@ -1,8 +1,9 @@
-import { createFileRoute, Link, notFound, useRouter } from "@tanstack/react-router";
+import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { PageShell } from "@/components/zoodi/PageShell";
 import { Icon } from "@/components/zoodi/Icon";
+import { BuyNowSheet } from "@/components/zoodi/BuyNowSheet";
 import { getProductById } from "@/lib/products.functions";
 import { formatSom } from "@/lib/format";
 import {
