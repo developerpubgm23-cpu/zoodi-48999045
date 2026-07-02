@@ -17,10 +17,8 @@ const productsQueryOptions = queryOptions({
 
 const CAT_LABEL_KEYS: Record<CategoryId, TKey> = {
   all: "cat_all",
-  phones: "cat_phones",
-  laptops: "cat_laptops",
-  accessories: "cat_accessories",
-  audio: "cat_audio",
+  tshirts: "cat_tshirts",
+  shirts: "cat_shirts",
 };
 
 export const Route = createFileRoute("/")({
