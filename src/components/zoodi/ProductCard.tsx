@@ -45,7 +45,7 @@ export function ProductCard({ product }: { product: Product }) {
       <Link
         to="/product/$id"
         params={{ id: product.id }}
-        className={cn("relative aspect-video overflow-hidden", imageWrapClass)}
+        className={cn("relative aspect-square overflow-hidden", imageWrapClass)}
       >
         <img
           src={product.images[0]}
