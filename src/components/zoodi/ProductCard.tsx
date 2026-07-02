@@ -32,6 +32,7 @@ export function ProductCard({ product }: { product: Product }) {
   const favs = useFavorites();
   const t = useT();
   const isFav = favs.includes(product.id);
+  const [buyOpen, setBuyOpen] = useState(false);
 
   const imageWrapClass =
     product.cardStyle === "contain-light"
