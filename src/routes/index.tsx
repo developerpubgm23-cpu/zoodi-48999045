@@ -17,10 +17,8 @@ const productsQueryOptions = queryOptions({
 
 const CAT_LABEL_KEYS: Record<CategoryId, TKey> = {
   all: "cat_all",
-  phones: "cat_phones",
-  laptops: "cat_laptops",
-  accessories: "cat_accessories",
-  audio: "cat_audio",
+  tshirts: "cat_tshirts",
+  shirts: "cat_shirts",
 };
 
 export const Route = createFileRoute("/")({
@@ -116,7 +114,7 @@ function HomePage() {
             </p>
           </div>
         ) : (
-          <div className="gap-stack-md grid grid-cols-1">
+          <div className="gap-stack-sm grid grid-cols-2">
             {filtered.map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}

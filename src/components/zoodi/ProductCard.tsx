@@ -14,12 +14,16 @@ const BADGE_STYLES: Record<string, string> = {
   new: "bg-error text-on-error",
   sale: "bg-primary text-on-primary",
   hot: "bg-tertiary text-on-tertiary",
+  original: "bg-[#0EA36B] text-white",
+  premium: "bg-gradient-to-r from-[#B8860B] to-[#F5C043] text-black",
 };
 
 const BADGE_LABELS: Record<string, string> = {
-  new: "New",
-  sale: "Sale",
-  hot: "Hot",
+  new: "NEW",
+  sale: "SALE",
+  hot: "HOT",
+  original: "ORIGINAL",
+  premium: "PREMIUM",
 };
 
 export function ProductCard({ product }: { product: Product }) {
@@ -41,7 +45,7 @@ export function ProductCard({ product }: { product: Product }) {
       <Link
         to="/product/$id"
         params={{ id: product.id }}
-        className={cn("relative aspect-video overflow-hidden", imageWrapClass)}
+        className={cn("relative aspect-square overflow-hidden", imageWrapClass)}
       >
         <img
           src={product.images[0]}
@@ -82,27 +86,40 @@ export function ProductCard({ product }: { product: Product }) {
           <Icon name="favorite" filled={isFav} />
         </button>
       </Link>
-      <div className="space-y-3 p-4">
+      <div className="space-y-2 p-3">
         <div>
-          <h3 className="font-body-lg text-body-lg line-clamp-1 text-on-surface">
+          <h3 className="font-body-md text-body-md line-clamp-2 min-h-[2.5rem] text-on-surface">
             {product.title}
           </h3>
           <p className="font-headline-md text-headline-md mt-1 text-primary">
             {formatSom(product.price)}
           </p>
         </div>
-        <div className="flex gap-2">
+        {product.colors && product.colors.length > 0 && (
+          <div className="flex gap-1">
+            {product.colors.slice(0, 5).map((c) => (
+              <span
+                key={c.name}
+                title={c.name}
+                className="h-3.5 w-3.5 rounded-full border border-outline-variant"
+                style={{ backgroundColor: c.hex }}
+              />
+            ))}
+          </div>
+        )}
+        <div className="flex gap-1.5">
           <button
             type="button"
             onClick={() => addToCart(product.id)}
-            className="font-label-lg text-label-lg h-10 flex-1 rounded-xl bg-secondary-container text-primary transition-transform active:scale-95"
+            aria-label={t("add_to_cart")}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary-container text-primary transition-transform active:scale-95"
           >
-            {t("add_to_cart")}
+            <Icon name="shopping_cart" style={{ fontSize: 18 }} />
           </button>
           <Link
             to="/checkout"
             search={{ productId: product.id }}
-            className="font-label-lg text-label-lg flex h-10 flex-[1.5] items-center justify-center rounded-xl bg-primary-container text-on-primary transition-transform active:scale-95"
+            className="font-label-lg text-label-lg flex h-9 flex-1 items-center justify-center rounded-lg bg-primary text-on-primary transition-transform active:scale-95"
           >
             {t("buy_now")}
           </Link>

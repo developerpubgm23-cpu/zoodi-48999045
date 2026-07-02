@@ -6,18 +6,14 @@ import { useT, type TKey } from "@/lib/i18n";
 
 const CATEGORY_ICONS: Record<string, string> = {
   all: "grid_view",
-  phones: "smartphone",
-  laptops: "laptop_mac",
-  accessories: "cable",
-  audio: "headphones",
+  tshirts: "checkroom",
+  shirts: "dry_cleaning",
 };
 
 const CAT_LABEL_KEYS: Record<CategoryId, TKey> = {
   all: "cat_all",
-  phones: "cat_phones",
-  laptops: "cat_laptops",
-  accessories: "cat_accessories",
-  audio: "cat_audio",
+  tshirts: "cat_tshirts",
+  shirts: "cat_shirts",
 };
 
 export const Route = createFileRoute("/categories")({
