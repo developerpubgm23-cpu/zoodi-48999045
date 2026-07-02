@@ -14,12 +14,16 @@ const BADGE_STYLES: Record<string, string> = {
   new: "bg-error text-on-error",
   sale: "bg-primary text-on-primary",
   hot: "bg-tertiary text-on-tertiary",
+  original: "bg-[#0EA36B] text-white",
+  premium: "bg-gradient-to-r from-[#B8860B] to-[#F5C043] text-black",
 };
 
 const BADGE_LABELS: Record<string, string> = {
-  new: "New",
-  sale: "Sale",
-  hot: "Hot",
+  new: "NEW",
+  sale: "SALE",
+  hot: "HOT",
+  original: "ORIGINAL",
+  premium: "PREMIUM",
 };
 
 export function ProductCard({ product }: { product: Product }) {
