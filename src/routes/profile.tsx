@@ -92,10 +92,12 @@ function ProfilePage() {
     return o.status === tab;
   });
 
-  const totalSpent = orders
-    .filter((o) => o.status !== "cancelled")
+  // Cashback is bundled inside the physical package as a promo code — only
+  // realised once the order is actually delivered.
+  const deliveredSpent = orders
+    .filter((o) => o.status === "delivered")
     .reduce((s, o) => s + o.total, 0);
-  const cashback = Math.round(totalSpent * 0.02);
+  const cashback = Math.round(deliveredSpent * 0.02);
 
   const fullName = tgUser
     ? `${tgUser.first_name}${tgUser.last_name ? " " + tgUser.last_name : ""}`
