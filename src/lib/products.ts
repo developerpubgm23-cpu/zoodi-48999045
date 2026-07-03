@@ -4,8 +4,18 @@ import linenWhite from "@/assets/linen-shirt-white.jpg.asset.json";
 import linenBlack from "@/assets/linen-shirt-black.jpg.asset.json";
 import linenGray from "@/assets/linen-shirt-gray.jpg.asset.json";
 import linenGreen from "@/assets/linen-shirt-green.jpg.asset.json";
+import adiRed from "@/assets/adidas-white-black-red.png.asset.json";
+import adiBluePurple from "@/assets/adidas-white-black-blue-purple.png.asset.json";
+import adiPurple from "@/assets/adidas-white-black-purple.jpg.asset.json";
+import adiGreen from "@/assets/adidas-white-green-gray.jpg.asset.json";
+import adiBlack from "@/assets/adidas-white-black.jpg.asset.json";
+import pilWhite190 from "@/assets/prettyinlove-white-190.jpeg.asset.json";
+import pilBlack190 from "@/assets/prettyinlove-black-190.jpeg.asset.json";
+import pilWhite230 from "@/assets/prettyinlove-white-230.jpeg.asset.json";
+import pilBlack230 from "@/assets/prettyinlove-black-230.jpeg.asset.json";
+import { assetUrl } from "@/lib/asset-url";
 
-export type ProductBadge = "new" | "sale" | "hot" | "original" | "premium";
+export type ProductBadge = "new" | "sale" | "hot" | "original" | "premium" | "cashback";
 
 export interface ProductSpec {
   label: string;
@@ -36,12 +46,15 @@ export interface Product {
   reviews: number;
   inStock: boolean;
   cardStyle?: "cover" | "contain-light" | "contain-dark";
+  /** Promo codes bundled inside the physical package (delivered to buyer offline). */
+  bundledPromoCount?: number;
 }
 
 export const CATEGORIES = [
   { id: "all", label: "Hammasi" },
   { id: "tshirts", label: "Futbolkalar" },
   { id: "shirts", label: "Ko'ylaklar" },
+  { id: "shoes", label: "Krossofkalar" },
 ] as const;
 
 export type CategoryId = (typeof CATEGORIES)[number]["id"];
@@ -49,6 +62,9 @@ export type CategoryId = (typeof CATEGORIES)[number]["id"];
 export const CASHBACK_RATE = 0.02;
 
 export const DEFAULT_SIZES = ["M", "L", "XL", "XXL", "XXXL", "XXXXL", "5XL"] as const;
+export const SHOE_SIZES = ["36", "37", "38", "39", "40", "41", "42", "43", "44", "45"] as const;
+
+const u = assetUrl;
 
 export const PRODUCTS: Product[] = [
   {
@@ -56,15 +72,15 @@ export const PRODUCTS: Product[] = [
     title: "Created erkaklar futbolkasi",
     category: "tshirts",
     price: 89_990,
-    badges: ["premium", "new"],
-    images: [createdWhite.url, createdBlack.url],
+    badges: ["new", "cashback"],
+    images: [u(createdWhite.url), u(createdBlack.url)],
     colors: [
-      { name: "Oq", hex: "#FFFFFF", image: createdWhite.url, stock: 5 },
-      { name: "Qora", hex: "#111111", image: createdBlack.url, stock: 5 },
+      { name: "Oq", hex: "#FFFFFF", image: u(createdWhite.url), stock: 5 },
+      { name: "Qora", hex: "#111111", image: u(createdBlack.url), stock: 5 },
     ],
     sizes: [...DEFAULT_SIZES],
     description:
-      "Created — 100% paxtadan tikilgan, oversize kesim, yumshoq va nafas oladigan mato. Kundalik va sport uslubi uchun ideal.",
+      "Created — 100% paxtadan tikilgan, oversize kesim, yumshoq va nafas oladigan mato. Har bir mahsulot ichida 2% keshbek uchun promokod mavjud.",
     specs: [
       { label: "Mato", value: "100% paxta" },
       { label: "Kesim", value: "Oversize" },
@@ -75,23 +91,24 @@ export const PRODUCTS: Product[] = [
     reviews: 128,
     inStock: true,
     cardStyle: "contain-light",
+    bundledPromoCount: 1,
   },
   {
     id: "linen-shirt",
     title: "Zig'ir erkaklar ko'ylagi",
     category: "shirts",
     price: 129_990,
-    badges: ["original", "hot"],
-    images: [linenWhite.url, linenBlack.url, linenGray.url, linenGreen.url],
+    badges: ["premium", "cashback"],
+    images: [u(linenWhite.url), u(linenBlack.url), u(linenGray.url), u(linenGreen.url)],
     colors: [
-      { name: "Oq", hex: "#F5F5F5", image: linenWhite.url, stock: 5 },
-      { name: "Qora", hex: "#111111", image: linenBlack.url, stock: 5 },
-      { name: "Kulrang", hex: "#B5B5B5", image: linenGray.url, stock: 5 },
-      { name: "Yashil", hex: "#6B8F71", image: linenGreen.url, stock: 5 },
+      { name: "Oq", hex: "#F5F5F5", image: u(linenWhite.url), stock: 5 },
+      { name: "Qora", hex: "#111111", image: u(linenBlack.url), stock: 5 },
+      { name: "Kulrang", hex: "#B5B5B5", image: u(linenGray.url), stock: 5 },
+      { name: "Yashil", hex: "#6B8F71", image: u(linenGreen.url), stock: 5 },
     ],
     sizes: [...DEFAULT_SIZES],
     description:
-      "Zig'ir tolasidan tikilgan yengil va nafas oladigan erkaklar ko'ylagi. Yozgi va bahorgi mavsum uchun mukammal, klassik va zamonaviy uslublarga mos.",
+      "Zig'ir tolasidan tikilgan yengil va nafas oladigan erkaklar ko'ylagi. Har bir qutida 2% keshbek promokodi.",
     specs: [
       { label: "Mato", value: "100% zig'ir" },
       { label: "Kesim", value: "Regular fit" },
@@ -102,6 +119,88 @@ export const PRODUCTS: Product[] = [
     reviews: 214,
     inStock: true,
     cardStyle: "contain-light",
+    bundledPromoCount: 1,
+  },
+  {
+    id: "adidas-adizero",
+    title: "Adidas Adizero krossofkasi",
+    category: "shoes",
+    price: 399_990,
+    badges: ["premium", "cashback"],
+    images: [u(adiRed.url), u(adiBluePurple.url), u(adiPurple.url), u(adiGreen.url), u(adiBlack.url)],
+    colors: [
+      { name: "Oq/Qora/Qizil", hex: "#E63946", image: u(adiRed.url), stock: 4 },
+      { name: "Oq/Qora/Ko'k-Binafsha", hex: "#3F2FBF", image: u(adiBluePurple.url), stock: 4 },
+      { name: "Oq/Qora/Binafsha", hex: "#B266FF", image: u(adiPurple.url), stock: 4 },
+      { name: "Oq/Yashil/Kulrang", hex: "#2FA39A", image: u(adiGreen.url), stock: 4 },
+      { name: "Oq/Qora", hex: "#111111", image: u(adiBlack.url), stock: 4 },
+    ],
+    sizes: [...SHOE_SIZES],
+    description:
+      "Adidas Adizero — professional yugurish uchun Lightstrike Pro texnologiyasi bilan. Yengil, tez va zamonaviy. Har bir qutida keshbek promokodi.",
+    specs: [
+      { label: "Texnologiya", value: "Lightstrike Pro" },
+      { label: "Ranglar", value: "5 xil variant" },
+      { label: "O'lchamlar", value: "36 — 45", highlight: true },
+      { label: "Sinf", value: "Original" },
+    ],
+    rating: 4.95,
+    reviews: 342,
+    inStock: true,
+    cardStyle: "cover",
+    bundledPromoCount: 1,
+  },
+  {
+    id: "prettyinlove-190",
+    title: "Prettyinlove futbolkasi (190 gr)",
+    category: "tshirts",
+    price: 79_990,
+    badges: ["new", "cashback"],
+    images: [u(pilBlack190.url), u(pilWhite190.url)],
+    colors: [
+      { name: "Qora (190g)", hex: "#111111", image: u(pilBlack190.url), stock: 6 },
+      { name: "Oq (190g)", hex: "#FFFFFF", image: u(pilWhite190.url), stock: 6 },
+    ],
+    sizes: [...DEFAULT_SIZES],
+    description:
+      "Prettyinlove yengil 190 gr paxtadan tikilgan futbolka. Kundalik uslub uchun ideal. Ichida 2% keshbek promokodi.",
+    specs: [
+      { label: "Zichlik", value: "190 gr/m²" },
+      { label: "Mato", value: "100% paxta" },
+      { label: "Kesim", value: "Oversize" },
+      { label: "O'lchamlar", value: "M — 5XL", highlight: true },
+    ],
+    rating: 4.8,
+    reviews: 96,
+    inStock: true,
+    cardStyle: "cover",
+    bundledPromoCount: 1,
+  },
+  {
+    id: "prettyinlove-230",
+    title: "Prettyinlove futbolkasi (230 gr)",
+    category: "tshirts",
+    price: 89_990,
+    badges: ["premium", "cashback"],
+    images: [u(pilBlack230.url), u(pilWhite230.url)],
+    colors: [
+      { name: "Qora (230g)", hex: "#111111", image: u(pilBlack230.url), stock: 6 },
+      { name: "Oq (230g)", hex: "#FFFFFF", image: u(pilWhite230.url), stock: 6 },
+    ],
+    sizes: [...DEFAULT_SIZES],
+    description:
+      "Prettyinlove qalinroq 230 gr premium paxtadan futbolka. Yaxshi tushish va bardoshli. Ichida 2% keshbek promokodi.",
+    specs: [
+      { label: "Zichlik", value: "230 gr/m²" },
+      { label: "Mato", value: "100% premium paxta" },
+      { label: "Kesim", value: "Oversize" },
+      { label: "O'lchamlar", value: "M — 5XL", highlight: true },
+    ],
+    rating: 4.9,
+    reviews: 74,
+    inStock: true,
+    cardStyle: "cover",
+    bundledPromoCount: 1,
   },
 ];
 

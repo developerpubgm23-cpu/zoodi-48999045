@@ -3,11 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Icon } from "./Icon";
 import { BuyNowSheet } from "./BuyNowSheet";
 import { formatSom } from "@/lib/format";
-import {
-  addToCart,
-  toggleFavorite,
-  useFavorites,
-} from "@/lib/cart-store";
+import { toggleFavorite, useFavorites } from "@/lib/cart-store";
 import { useT } from "@/lib/i18n";
 import type { Product } from "@/lib/products";
 import { cn } from "@/lib/utils";
@@ -18,6 +14,7 @@ const BADGE_STYLES: Record<string, string> = {
   hot: "bg-tertiary text-on-tertiary",
   original: "bg-[#0EA36B] text-white",
   premium: "bg-gradient-to-r from-[#B8860B] to-[#F5C043] text-black",
+  cashback: "bg-[#0EA36B] text-white",
 };
 
 const BADGE_LABELS: Record<string, string> = {
@@ -26,6 +23,7 @@ const BADGE_LABELS: Record<string, string> = {
   hot: "HOT",
   original: "ORIGINAL",
   premium: "PREMIUM",
+  cashback: "2% КЭШБЭК",
 };
 
 export function ProductCard({ product }: { product: Product }) {
@@ -110,23 +108,13 @@ export function ProductCard({ product }: { product: Product }) {
             ))}
           </div>
         )}
-        <div className="flex gap-1.5">
-          <button
-            type="button"
-            onClick={() => addToCart(product.id)}
-            aria-label={t("add_to_cart")}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary-container text-primary transition-transform active:scale-95"
-          >
-            <Icon name="shopping_cart" style={{ fontSize: 18 }} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setBuyOpen(true)}
-            className="font-label-lg text-label-lg flex h-9 flex-1 items-center justify-center rounded-lg bg-primary text-on-primary transition-transform active:scale-95"
-          >
-            {t("buy_now")}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setBuyOpen(true)}
+          className="font-label-lg text-label-lg flex h-9 w-full items-center justify-center rounded-lg bg-primary text-on-primary transition-transform active:scale-95"
+        >
+          {t("buy_now")}
+        </button>
       </div>
       {buyOpen && <BuyNowSheet product={product} onClose={() => setBuyOpen(false)} />}
     </article>
