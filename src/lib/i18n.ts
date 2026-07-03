@@ -184,6 +184,7 @@ const dict = {
     cat_all: "Все",
     cat_tshirts: "Футболки",
     cat_shirts: "Рубашки",
+    cat_shoes: "Кроссовки",
     categories: "Категории",
     products_count: "товаров",
     banner_men: "МУЖСКАЯ ОДЕЖДА",
