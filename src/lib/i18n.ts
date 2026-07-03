@@ -334,6 +334,7 @@ const dict = {
     cat_all: "All",
     cat_tshirts: "T-Shirts",
     cat_shirts: "Shirts",
+    cat_shoes: "Sneakers",
     categories: "Categories",
     products_count: "items",
     banner_men: "MEN'S COLLECTION",
