@@ -23,6 +23,7 @@ const dict = {
     cat_all: "Hammasi",
     cat_tshirts: "Futbolkalar",
     cat_shirts: "Ko'ylaklar",
+    cat_shoes: "Krossofkalar",
     categories: "Kategoriyalar",
     products_count: "ta mahsulot",
     // banners
