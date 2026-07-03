@@ -382,6 +382,9 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
   const lang = useLang();
   const dark = useDarkMode();
   const [notif, setNotif] = useState(true);
+  const [sound, setSound] = useState(true);
+  const [vibration, setVibration] = useState(true);
+  const [currency, setCurrency] = useState<"UZS" | "USD" | "RUB">("UZS");
 
   const langs: { code: Lang; label: string }[] = [
     { code: "uz", label: "O'zbek" },
@@ -389,8 +392,26 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
     { code: "en", label: "English" },
   ];
 
+  const clearCache = () => {
+    try {
+      localStorage.removeItem("zoodi-cart-v1");
+      localStorage.removeItem("zoodi-fav-v1");
+      alert(t("cache_cleared"));
+    } catch {}
+  };
+
+  const share = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "ZOODI", url: "https://t.me/zoodi_bot" });
+      } else {
+        await navigator.clipboard.writeText("https://t.me/zoodi_bot");
+      }
+    } catch {}
+  };
+
   return (
-    <div className="space-y-stack-md p-5 pb-8">
+    <div className="space-y-stack-md max-h-[80vh] overflow-y-auto p-5 pb-8">
       <div className="flex items-center justify-between">
         <h2 className="font-headline-md text-headline-md text-on-surface">{t("settings")}</h2>
         <button type="button" onClick={onClose} aria-label={t("close")} className="rounded-full p-2 hover:bg-surface-container">
@@ -419,8 +440,45 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
+      <div className="space-y-2">
+        <p className="font-label-lg text-label-lg text-on-surface-variant">{t("currency")}</p>
+        <div className="grid grid-cols-3 gap-2">
+          {(["UZS", "USD", "RUB"] as const).map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setCurrency(c)}
+              className={cn(
+                "rounded-xl border px-3 py-3 text-sm font-semibold transition-colors active:scale-95",
+                currency === c
+                  ? "border-primary bg-primary text-on-primary"
+                  : "border-outline-variant bg-surface-container-low text-on-surface",
+              )}
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <ToggleRow icon="dark_mode" label={t("dark_mode")} value={dark} onChange={(next) => setThemeMode(next ? "dark" : "light")} />
       <ToggleRow icon="notifications" label={t("notifications")} value={notif} onChange={setNotif} />
+      <ToggleRow icon="volume_up" label={t("sound")} value={sound} onChange={setSound} />
+      <ToggleRow icon="vibration" label={t("vibration")} value={vibration} onChange={setVibration} />
+
+      <div className="space-y-2">
+        <p className="font-label-lg text-label-lg text-on-surface-variant">{t("quick_actions")}</p>
+        <div className="divide-y divide-surface-variant overflow-hidden rounded-xl border border-outline-variant bg-surface-container-low">
+          <ActionRow icon="cleaning_services" label={t("clear_cache")} onClick={clearCache} />
+          <ActionRow icon="share" label={t("share_app")} onClick={share} />
+          <ActionRow icon="star_rate" label={t("rate_us")} onClick={() => window.open("https://t.me/zoodi_bot", "_blank")} />
+          <ActionRow icon="send" label={t("telegram_channel")} onClick={() => window.open("https://t.me/zoodi_uz", "_blank")} />
+          <ActionRow icon="support_agent" label={t("contact_support")} onClick={() => window.open("https://t.me/zoodi_support", "_blank")} />
+          <ActionRow icon="policy" label={t("privacy")} onClick={() => {}} />
+          <ActionRow icon="gavel" label={t("terms")} onClick={() => {}} />
+          <ActionRow icon="info" label={`${t("about_app")} · ${t("version")} 1.2.0`} onClick={() => {}} />
+        </div>
+      </div>
 
       <button
         type="button"
@@ -430,6 +488,24 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
         {t("save")}
       </button>
     </div>
+  );
+}
+
+function ActionRow({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center justify-between p-3 text-left transition-colors hover:bg-surface-container"
+    >
+      <div className="flex items-center gap-3">
+        <div className="rounded-lg bg-primary-fixed p-2 text-primary">
+          <Icon name={icon} />
+        </div>
+        <span className="font-body-lg text-body-lg text-on-surface">{label}</span>
+      </div>
+      <Icon name="chevron_right" className="text-outline" />
+    </button>
   );
 }
 
