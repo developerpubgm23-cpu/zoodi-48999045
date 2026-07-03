@@ -3,11 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Icon } from "./Icon";
 import { BuyNowSheet } from "./BuyNowSheet";
 import { formatSom } from "@/lib/format";
-import {
-  addToCart,
-  toggleFavorite,
-  useFavorites,
-} from "@/lib/cart-store";
+import { toggleFavorite, useFavorites } from "@/lib/cart-store";
 import { useT } from "@/lib/i18n";
 import type { Product } from "@/lib/products";
 import { cn } from "@/lib/utils";
@@ -18,6 +14,7 @@ const BADGE_STYLES: Record<string, string> = {
   hot: "bg-tertiary text-on-tertiary",
   original: "bg-[#0EA36B] text-white",
   premium: "bg-gradient-to-r from-[#B8860B] to-[#F5C043] text-black",
+  cashback: "bg-[#0EA36B] text-white",
 };
 
 const BADGE_LABELS: Record<string, string> = {
@@ -26,6 +23,7 @@ const BADGE_LABELS: Record<string, string> = {
   hot: "HOT",
   original: "ORIGINAL",
   premium: "PREMIUM",
+  cashback: "2% КЭШБЭК",
 };
 
 export function ProductCard({ product }: { product: Product }) {
