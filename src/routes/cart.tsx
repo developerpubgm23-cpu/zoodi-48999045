@@ -18,6 +18,7 @@ export const Route = createFileRoute("/cart")({
 function CartPage() {
   const cart = useCart();
   const t = useT();
+  const navigate = useNavigate();
 
   const items = cart
     .map((c) => {
