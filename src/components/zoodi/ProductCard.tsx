@@ -42,6 +42,7 @@ function useBadgeLabel() {
 export function ProductCard({ product }: { product: Product }) {
   const favs = useFavorites();
   const t = useT();
+  const badgeLabel = useBadgeLabel();
   const isFav = favs.includes(product.id);
   const [buyOpen, setBuyOpen] = useState(false);
 
