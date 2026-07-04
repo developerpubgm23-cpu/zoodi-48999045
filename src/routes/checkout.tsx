@@ -102,41 +102,46 @@ function CheckoutPage() {
 
     setBusy(true);
     try {
-      const orderId = await createOrderFn({
+      if (!initData) {
+        throw new Error("Buyurtma berish uchun Telegram orqali kirishingiz kerak.");
+      }
+      const order = await createOrderFn({
         data: {
-        telegram_init_data: initData,
-        telegram_id: tgUser?.id ?? null,
-        telegram_username: tgUser?.username ?? null,
-        telegram_first_name: tgUser?.first_name ?? null,
-        telegram_last_name: tgUser?.last_name ?? null,
-        customer_name: name.trim(),
-        phone: phone.trim(),
-        address: address.trim(),
-        comment: comment.trim(),
-        delivery_method: delivery,
-        delivery_time: time,
-        payment_method: payment,
-        items: items.map(({ product, quantity }) => {
-          const colorObj = color
-            ? product.colors?.find((c) => c.name === color)
-            : undefined;
-          const displayTitle = [product.title, size, color].filter(Boolean).join(" • ");
-          return {
-            productId: product.id,
-            title: displayTitle,
-            image: colorObj?.image ?? product.images[0],
-            price: product.price,
-            quantity,
-          };
-        }),
-        subtotal,
-        discount,
-        total,
-        status: "pending",
-        payment_url: null,
-        inpay_order_id: null,
+          telegram_init_data: initData,
+          telegram_id: tgUser?.id ?? null,
+          telegram_username: tgUser?.username ?? null,
+          telegram_first_name: tgUser?.first_name ?? null,
+          telegram_last_name: tgUser?.last_name ?? null,
+          customer_name: name.trim(),
+          phone: phone.trim(),
+          address: address.trim(),
+          comment: comment.trim(),
+          delivery_method: delivery,
+          delivery_time: time,
+          payment_method: payment,
+          items: items.map(({ product, quantity }) => {
+            const colorObj = color
+              ? product.colors?.find((c) => c.name === color)
+              : undefined;
+            const displayTitle = [product.title, size, color].filter(Boolean).join(" • ");
+            return {
+              productId: product.id,
+              title: displayTitle,
+              image: colorObj?.image ?? product.images[0],
+              price: product.price,
+              quantity,
+            };
+          }),
+          subtotal,
+          discount,
+          total,
+          status: "pending",
+          payment_url: null,
+          inpay_order_id: null,
+          promo_code: promoApplied ? promo.trim().toUpperCase() : undefined,
         },
       });
+      const orderId = order.id;
 
       if (!productId) clearCart();
 
@@ -145,7 +150,7 @@ function CheckoutPage() {
           typeof window !== "undefined" ? window.location.origin : "";
         const invoice = await invokeInpay({
           data: {
-            amount: total,
+            amount: order.total,
             orderId,
             paymentMethod: payment,
             description: `ZOODI #${orderId.slice(0, 6)}`,
@@ -161,11 +166,11 @@ function CheckoutPage() {
             id: orderId,
             payment_url: invoice.url,
             inpay_order_id: invoice.inpayOrderId,
+            initData,
           },
         });
 
         openExternal(invoice.url);
-        // Also navigate user to profile so they can see the order
         setSubmitted(true);
         return;
       }
@@ -173,7 +178,7 @@ function CheckoutPage() {
       setSubmitted(true);
     } catch (e) {
       console.error(e);
-      setErrors({ form: e instanceof Error ? e.message : "Error" });
+      setErrors({ form: e instanceof Error ? e.message : "Xatolik" });
     } finally {
       setBusy(false);
     }
