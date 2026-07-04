@@ -382,23 +382,12 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
   const lang = useLang();
   const dark = useDarkMode();
   const [notif, setNotif] = useState(true);
-  const [sound, setSound] = useState(true);
-  const [vibration, setVibration] = useState(true);
-  const [currency, setCurrency] = useState<"UZS" | "USD" | "RUB">("UZS");
 
   const langs: { code: Lang; label: string }[] = [
     { code: "uz", label: "O'zbek" },
     { code: "ru", label: "Русский" },
     { code: "en", label: "English" },
   ];
-
-  const clearCache = () => {
-    try {
-      localStorage.removeItem("zoodi-cart-v1");
-      localStorage.removeItem("zoodi-fav-v1");
-      alert(t("cache_cleared"));
-    } catch {}
-  };
 
   const share = async () => {
     try {
@@ -440,43 +429,18 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
-      <div className="space-y-2">
-        <p className="font-label-lg text-label-lg text-on-surface-variant">{t("currency")}</p>
-        <div className="grid grid-cols-3 gap-2">
-          {(["UZS", "USD", "RUB"] as const).map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setCurrency(c)}
-              className={cn(
-                "rounded-xl border px-3 py-3 text-sm font-semibold transition-colors active:scale-95",
-                currency === c
-                  ? "border-primary bg-primary text-on-primary"
-                  : "border-outline-variant bg-surface-container-low text-on-surface",
-              )}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-      </div>
-
       <ToggleRow icon="dark_mode" label={t("dark_mode")} value={dark} onChange={(next) => setThemeMode(next ? "dark" : "light")} />
       <ToggleRow icon="notifications" label={t("notifications")} value={notif} onChange={setNotif} />
-      <ToggleRow icon="volume_up" label={t("sound")} value={sound} onChange={setSound} />
-      <ToggleRow icon="vibration" label={t("vibration")} value={vibration} onChange={setVibration} />
 
       <div className="space-y-2">
         <p className="font-label-lg text-label-lg text-on-surface-variant">{t("quick_actions")}</p>
         <div className="divide-y divide-surface-variant overflow-hidden rounded-xl border border-outline-variant bg-surface-container-low">
-          <ActionRow icon="cleaning_services" label={t("clear_cache")} onClick={clearCache} />
           <ActionRow icon="share" label={t("share_app")} onClick={share} />
-          <ActionRow icon="star_rate" label={t("rate_us")} onClick={() => window.open("https://t.me/zoodi_bot", "_blank")} />
           <ActionRow icon="send" label={t("telegram_channel")} onClick={() => window.open("https://t.me/zoodi_uz", "_blank")} />
           <ActionRow icon="support_agent" label={t("contact_support")} onClick={() => window.open("https://t.me/zoodi_support", "_blank")} />
           <ActionRow icon="policy" label={t("privacy")} onClick={() => {}} />
           <ActionRow icon="gavel" label={t("terms")} onClick={() => {}} />
-          <ActionRow icon="info" label={`${t("about_app")} · ${t("version")} 1.2.0`} onClick={() => {}} />
+          <ActionRow icon="info" label={`${t("about_app")} · ${t("version")} 1.3.0`} onClick={() => {}} />
         </div>
       </div>
 

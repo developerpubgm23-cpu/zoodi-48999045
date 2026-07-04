@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PageShell } from "@/components/zoodi/PageShell";
 import { Icon } from "@/components/zoodi/Icon";
 import { formatSom } from "@/lib/format";
@@ -18,6 +18,7 @@ export const Route = createFileRoute("/cart")({
 function CartPage() {
   const cart = useCart();
   const t = useT();
+  const navigate = useNavigate();
 
   const items = cart
     .map((c) => {
@@ -138,7 +139,11 @@ function CartPage() {
                     {t("tashkent")}
                   </p>
                 </div>
-                <button className="font-label-sm text-label-sm font-bold text-primary">
+                <button
+                  type="button"
+                  onClick={() => navigate({ to: "/checkout", search: {} })}
+                  className="font-label-sm text-label-sm font-bold text-primary"
+                >
                   {t("change")}
                 </button>
               </div>
@@ -179,6 +184,7 @@ function CartPage() {
         <div className="glass fixed bottom-16 left-1/2 z-[55] w-full max-w-[480px] -translate-x-1/2 border-t border-surface-variant p-4">
           <Link
             to="/checkout"
+            search={{}}
             className="text-body-lg flex w-full items-center justify-center gap-3 rounded-xl bg-primary py-4 font-bold text-on-primary shadow-lg transition-all hover:opacity-90 active:scale-95"
           >
             <span>{t("proceed_to_checkout")}</span>

@@ -132,9 +132,14 @@ async function verifyAdmin(initData: string) {
   return user.id;
 }
 
+const PROMO_CODES: Record<string, number> = {
+  ZOODI5: 0.05,
+};
+
 export const createOrder = createServerFn({ method: "POST" })
-  .inputValidator((input: CreateOrderInput) => {
+  .inputValidator((input: CreateOrderInput & { promo_code?: string }) => {
     if (!input || typeof input !== "object") throw new Error("Buyurtma ma'lumotlari kerak");
+    if (!input.telegram_init_data) throw new Error("Telegram autentifikatsiyasi kerak");
     if (!input.customer_name?.trim()) throw new Error("Mijoz ismi kerak");
     if (!input.phone?.trim()) throw new Error("Telefon raqami kerak");
     if (!DELIVERY_METHODS.includes(input.delivery_method)) throw new Error("Yetkazish usuli noto'g'ri");
@@ -142,30 +147,45 @@ export const createOrder = createServerFn({ method: "POST" })
     if (!Array.isArray(input.items) || input.items.length === 0 || !input.items.every(isOrderItem)) {
       throw new Error("Mahsulotlar ro'yxati noto'g'ri");
     }
-    if (typeof input.total !== "number" || input.total < 0) throw new Error("Buyurtma summasi noto'g'ri");
     return input;
   })
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Verify Telegram identity — no fallback to client-supplied fields.
+    const verifiedUser = await verifyUser(data.telegram_init_data!, data.telegram_id ?? undefined);
 
-    let verifiedUser:
-      | { id: number; first_name?: string; last_name?: string; username?: string }
-      | null = null;
-    if (data.telegram_init_data) {
-      try {
-        verifiedUser = await verifyUser(data.telegram_init_data, data.telegram_id ?? undefined);
-      } catch {
-        verifiedUser = null;
-      }
+    // Recompute pricing server-side from the canonical catalog.
+    const { PRODUCTS } = await import("./products");
+    const rebuiltItems: OrderItem[] = [];
+    let subtotal = 0;
+    for (const item of data.items) {
+      const product = PRODUCTS.find((p) => p.id === item.productId);
+      if (!product) throw new Error(`Mahsulot topilmadi: ${item.productId}`);
+      const quantity = Math.max(1, Math.floor(item.quantity));
+      const price = product.price;
+      subtotal += price * quantity;
+      rebuiltItems.push({
+        productId: product.id,
+        title: item.title || product.title,
+        image: item.image || product.images[0],
+        price,
+        quantity,
+      });
     }
 
+    // Server-side promo validation.
+    const promoCode = (data as { promo_code?: string }).promo_code?.trim().toUpperCase();
+    const discountRate = promoCode && PROMO_CODES[promoCode] ? PROMO_CODES[promoCode] : 0;
+    const discount = Math.round(subtotal * discountRate);
+    const total = subtotal - discount;
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: inserted, error } = await supabaseAdmin
       .from("orders")
       .insert({
-        telegram_id: verifiedUser?.id ?? data.telegram_id,
-        telegram_username: verifiedUser?.username ?? data.telegram_username,
-        telegram_first_name: verifiedUser?.first_name ?? data.telegram_first_name,
-        telegram_last_name: verifiedUser?.last_name ?? data.telegram_last_name,
+        telegram_id: verifiedUser.id,
+        telegram_username: verifiedUser.username ?? null,
+        telegram_first_name: verifiedUser.first_name ?? null,
+        telegram_last_name: verifiedUser.last_name ?? null,
         customer_name: data.customer_name.trim(),
         phone: data.phone.trim(),
         address: data.address?.trim() ?? "",
@@ -173,29 +193,58 @@ export const createOrder = createServerFn({ method: "POST" })
         delivery_method: data.delivery_method,
         delivery_time: data.delivery_time ?? "",
         payment_method: data.payment_method,
-        items: data.items as unknown as Json,
-        subtotal: data.subtotal,
-        discount: data.discount,
-        total: data.total,
+        items: rebuiltItems as unknown as Json,
+        subtotal,
+        discount,
+        total,
         status: "pending",
-        payment_url: data.payment_url ?? null,
-        inpay_order_id: data.inpay_order_id ?? null,
+        payment_url: null,
+        inpay_order_id: null,
       })
-      .select("id")
+      .select("*")
       .single();
 
     if (error || !inserted) throw new Error(error?.message ?? "Buyurtma saqlanmadi");
-    return inserted.id;
+
+    // Fire-and-forget Telegram notification to admin + customer.
+    try {
+      const { notifyAdminNewOrder } = await import("./telegram-notify.server");
+      const record = normalizeOrder(inserted as Record<string, unknown>);
+      await notifyAdminNewOrder(record);
+    } catch (err) {
+      console.error("notifyAdminNewOrder failed", err);
+    }
+
+    return {
+      id: inserted.id as string,
+      total,
+      discount,
+      subtotal,
+    };
   });
 
 export const setOrderPayment = createServerFn({ method: "POST" })
-  .inputValidator((input: { id: string; payment_url: string; inpay_order_id: string | null }) => {
+  .inputValidator((input: { id: string; payment_url: string; inpay_order_id: string | null; initData: string }) => {
     if (!input?.id) throw new Error("order id required");
     if (!input.payment_url?.startsWith("http")) throw new Error("payment url required");
+    if (!input.initData) throw new Error("initData required");
     return input;
   })
   .handler(async ({ data }) => {
+    const user = await verifyUser(data.initData);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Ensure the caller owns this order (or is admin).
+    const { data: existing } = await supabaseAdmin
+      .from("orders")
+      .select("telegram_id")
+      .eq("id", data.id)
+      .single();
+    const adminId = Number(process.env.ADMIN_TELEGRAM_ID || ADMIN_TELEGRAM_ID);
+    if (!existing || (existing.telegram_id !== user.id && user.id !== adminId)) {
+      throw new Error("Ruxsat yo'q");
+    }
+
     const { error } = await supabaseAdmin
       .from("orders")
       .update({ payment_url: data.payment_url, inpay_order_id: data.inpay_order_id })

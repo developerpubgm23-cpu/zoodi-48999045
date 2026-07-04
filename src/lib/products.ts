@@ -13,6 +13,13 @@ import pilWhite190 from "@/assets/prettyinlove-white-190.jpeg.asset.json";
 import pilBlack190 from "@/assets/prettyinlove-black-190.jpeg.asset.json";
 import pilWhite230 from "@/assets/prettyinlove-white-230.jpeg.asset.json";
 import pilBlack230 from "@/assets/prettyinlove-black-230.jpeg.asset.json";
+import porscheWhite from "@/assets/porsche-911-white.png.asset.json";
+import fashionBlack from "@/assets/fashion-sneaker-black.png.asset.json";
+import fashionWhiteBlue from "@/assets/fashion-sneaker-white-blue.png.asset.json";
+import fashionWhiteOrange from "@/assets/fashion-sneaker-white-orange.png.asset.json";
+import stripedBlack from "@/assets/striped-shirt-black.jpeg.asset.json";
+import stripedWhite from "@/assets/striped-shirt-white.jpeg.asset.json";
+import stripedGreen from "@/assets/striped-shirt-green.jpeg.asset.json";
 import { assetUrl } from "@/lib/asset-url";
 
 export type ProductBadge = "new" | "sale" | "hot" | "original" | "premium" | "cashback";
@@ -198,6 +205,85 @@ export const PRODUCTS: Product[] = [
     ],
     rating: 4.9,
     reviews: 74,
+    inStock: true,
+    cardStyle: "cover",
+    bundledPromoCount: 1,
+  },
+  {
+    id: "porsche-911-tshirt",
+    title: "911 Porsche erkaklar futbolkasi",
+    category: "tshirts",
+    price: 68_990,
+    badges: ["new", "cashback"],
+    images: [u(porscheWhite.url)],
+    colors: [
+      { name: "Oq", hex: "#FFFFFF", image: u(porscheWhite.url), stock: 10 },
+    ],
+    sizes: ["XS", "S", "M", "L", "XL", "XXL", "XXXL"],
+    description:
+      "911 Porsche GT3 print bilan oq futbolka. Yumshoq paxta, oversize kesim. Har bir qutida 2% keshbek promokodi.",
+    specs: [
+      { label: "Mato", value: "100% paxta" },
+      { label: "Kesim", value: "Oversize" },
+      { label: "Print", value: "Porsche 911 GT3" },
+      { label: "O'lchamlar", value: "XS — XXXL", highlight: true },
+    ],
+    rating: 4.85,
+    reviews: 42,
+    inStock: true,
+    cardStyle: "contain-light",
+    bundledPromoCount: 1,
+  },
+  {
+    id: "fashion-sneaker",
+    title: "Fashion krossofkasi",
+    category: "shoes",
+    price: 119_990,
+    badges: ["premium", "cashback"],
+    images: [u(fashionBlack.url), u(fashionWhiteBlue.url), u(fashionWhiteOrange.url)],
+    colors: [
+      { name: "Qora", hex: "#111111", image: u(fashionBlack.url), stock: 15 },
+      { name: "Oq/Ko'k", hex: "#2E7BFF", image: u(fashionWhiteBlue.url), stock: 15 },
+      { name: "Oq/Apelsin", hex: "#FF8A2A", image: u(fashionWhiteOrange.url), stock: 15 },
+    ],
+    sizes: ["39", "40", "41", "42", "43", "44"],
+    description:
+      "Fashion sport krossofkasi — yengil to'r mato, yumshoq taglik. Kundalik va sport uchun. Har bir qutida 2% keshbek promokodi.",
+    specs: [
+      { label: "Yuqori qism", value: "Nafas oladigan to'r mato" },
+      { label: "Taglik", value: "EVA (yengil)" },
+      { label: "Ranglar", value: "3 xil rang" },
+      { label: "O'lchamlar", value: "39 — 44", highlight: true },
+    ],
+    rating: 4.75,
+    reviews: 88,
+    inStock: true,
+    cardStyle: "cover",
+    bundledPromoCount: 1,
+  },
+  {
+    id: "striped-shirt",
+    title: "Erkaklar uchun chiziqli ko'ylak",
+    category: "shirts",
+    price: 109_990,
+    badges: ["premium", "cashback"],
+    images: [u(stripedBlack.url), u(stripedWhite.url), u(stripedGreen.url)],
+    colors: [
+      { name: "Qora", hex: "#111111", image: u(stripedBlack.url), stock: 15 },
+      { name: "Oq", hex: "#FFFFFF", image: u(stripedWhite.url), stock: 15 },
+      { name: "Yashil", hex: "#0F5B3E", image: u(stripedGreen.url), stock: 15 },
+    ],
+    sizes: ["S", "M", "L", "XL", "XXL", "XXXL"],
+    description:
+      "Klassik chiziqli erkaklar ko'ylagi. Nafas oladigan paxta, ofis va kundalik uchun. Har bir qutida 2% keshbek promokodi.",
+    specs: [
+      { label: "Mato", value: "100% paxta" },
+      { label: "Kesim", value: "Regular fit" },
+      { label: "Ranglar", value: "Qora, Oq, Yashil" },
+      { label: "O'lchamlar", value: "S — XXXL", highlight: true },
+    ],
+    rating: 4.8,
+    reviews: 63,
     inStock: true,
     cardStyle: "cover",
     bundledPromoCount: 1,
