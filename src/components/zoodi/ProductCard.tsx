@@ -17,14 +17,27 @@ const BADGE_STYLES: Record<string, string> = {
   cashback: "bg-[#0EA36B] text-white",
 };
 
-const BADGE_LABELS: Record<string, string> = {
-  new: "NEW",
-  sale: "SALE",
-  hot: "HOT",
-  original: "ORIGINAL",
-  premium: "PREMIUM",
-  cashback: "2% КЭШБЭК",
-};
+function useBadgeLabel() {
+  const t = useT();
+  return (b: string): string => {
+    switch (b) {
+      case "new":
+        return t("badge_new");
+      case "sale":
+        return t("badge_sale");
+      case "hot":
+        return t("badge_hot");
+      case "original":
+        return t("badge_original");
+      case "premium":
+        return t("badge_premium");
+      case "cashback":
+        return t("cashback_badge");
+      default:
+        return b.toUpperCase();
+    }
+  };
+}
 
 export function ProductCard({ product }: { product: Product }) {
   const favs = useFavorites();
