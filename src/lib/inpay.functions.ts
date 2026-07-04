@@ -120,12 +120,33 @@ export const createInpayInvoice = createServerFn({ method: "POST" })
     };
   });
 
-export const getInpayTransactionStatus = createServerFn({ method: "GET" })
-  .inputValidator((input: { orderId: string }) => {
+export const getInpayTransactionStatus = createServerFn({ method: "POST" })
+  .inputValidator((input: { orderId: string; initData: string }) => {
     if (!input?.orderId) throw new Error("orderId required");
+    if (!input?.initData) throw new Error("initData required");
     return input;
   })
   .handler(async ({ data }) => {
+    // Verify the caller owns the order (or is admin).
+    const { verifyTelegramInitDataValue } = await import("./telegram-auth.server");
+    const botToken = process.env.TELEGRAM_BOT_TOKEN;
+    if (!botToken) throw new Error("Telegram bot token sozlanmagan");
+    const verification = verifyTelegramInitDataValue(data.initData, botToken);
+    if (!verification.ok || !verification.user) throw new Error("Telegram tekshiruvi muvaffaqiyatsiz");
+    const userId = verification.user.id;
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin
+      .from("orders")
+      .select("telegram_id")
+      .eq("inpay_order_id", data.orderId)
+      .maybeSingle();
+    const { ADMIN_TELEGRAM_ID } = await import("./app-config");
+    const adminId = Number(process.env.ADMIN_TELEGRAM_ID || ADMIN_TELEGRAM_ID);
+    if (!row || (row.telegram_id !== userId && userId !== adminId)) {
+      throw new Error("Ruxsat yo'q");
+    }
+
     const res = await fetch(
       `https://inpay.uz/api/v1/transactions/?order_id=${encodeURIComponent(data.orderId)}`,
       { headers: { Accept: "application/json" } },
