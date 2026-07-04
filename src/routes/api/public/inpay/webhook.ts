@@ -6,6 +6,21 @@ export const Route = createFileRoute("/api/public/inpay/webhook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        // Require a shared secret to prevent unsigned webhook forgery.
+        // Configure INPAY_WEBHOOK_SECRET on both sides and pass it as
+        // ?secret=... or X-Inpay-Secret header from inPAY.
+        const expected = process.env.INPAY_WEBHOOK_SECRET;
+        if (expected) {
+          const url = new URL(request.url);
+          const supplied =
+            request.headers.get("x-inpay-secret") ??
+            url.searchParams.get("secret") ??
+            "";
+          if (supplied !== expected) {
+            return new Response("Unauthorized", { status: 401 });
+          }
+        }
+
         let payload: {
           order_id?: string;
           status?: string;
