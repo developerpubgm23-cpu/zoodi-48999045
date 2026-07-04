@@ -63,7 +63,12 @@ const dict = {
     free: "Bepul",
     total: "Jami",
     proceed_to_checkout: "Rasmiylashtirish",
-    cashback_badge: "2% Keshbek",
+    cashback_badge: "2% KESHBEK",
+    badge_new: "YANGI",
+    badge_sale: "CHEGIRMA",
+    badge_hot: "OMMABOP",
+    badge_original: "ORIGINAL",
+    badge_premium: "PREMIUM",
     bundled_promo_note: "Har bir qutida keshbek promokodi — Telegram bot orqali aktivlashtiring.",
     // extended settings
     currency: "Valyuta",
