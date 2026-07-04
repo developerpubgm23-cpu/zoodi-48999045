@@ -80,7 +80,7 @@ export function ProductCard({ product }: { product: Product }) {
                   BADGE_STYLES[b],
                 )}
               >
-                {BADGE_LABELS[b]}
+                {badgeLabel(b)}
               </span>
             ))}
           </div>
