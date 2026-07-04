@@ -13,6 +13,13 @@ import pilWhite190 from "@/assets/prettyinlove-white-190.jpeg.asset.json";
 import pilBlack190 from "@/assets/prettyinlove-black-190.jpeg.asset.json";
 import pilWhite230 from "@/assets/prettyinlove-white-230.jpeg.asset.json";
 import pilBlack230 from "@/assets/prettyinlove-black-230.jpeg.asset.json";
+import porscheWhite from "@/assets/porsche-911-white.png.asset.json";
+import fashionBlack from "@/assets/fashion-sneaker-black.png.asset.json";
+import fashionWhiteBlue from "@/assets/fashion-sneaker-white-blue.png.asset.json";
+import fashionWhiteOrange from "@/assets/fashion-sneaker-white-orange.png.asset.json";
+import stripedBlack from "@/assets/striped-shirt-black.jpeg.asset.json";
+import stripedWhite from "@/assets/striped-shirt-white.jpeg.asset.json";
+import stripedGreen from "@/assets/striped-shirt-green.jpeg.asset.json";
 import { assetUrl } from "@/lib/asset-url";
 
 export type ProductBadge = "new" | "sale" | "hot" | "original" | "premium" | "cashback";
