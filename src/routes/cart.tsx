@@ -139,7 +139,11 @@ function CartPage() {
                     {t("tashkent")}
                   </p>
                 </div>
-                <button className="font-label-sm text-label-sm font-bold text-primary">
+                <button
+                  type="button"
+                  onClick={() => navigate({ to: "/checkout", search: {} })}
+                  className="font-label-sm text-label-sm font-bold text-primary"
+                >
                   {t("change")}
                 </button>
               </div>
