@@ -8,6 +8,7 @@ const CATEGORY_ICONS: Record<string, string> = {
   all: "grid_view",
   tshirts: "checkroom",
   shirts: "dry_cleaning",
+  shoes: "directions_run",
 };
 
 const CAT_LABEL_KEYS: Record<CategoryId, TKey> = {
