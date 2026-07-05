@@ -73,11 +73,11 @@ function CheckoutPage() {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [comment, setComment] = useState("");
-  const [delivery, setDelivery] = useState<DeliveryMethod>("courier");
+  const [delivery, setDelivery] = useState<DeliveryMethod>("bts");
   const [time, setTime] = useState<DeliveryTime>("afternoon");
   const [payment, setPayment] = useState<PaymentMethod>("click");
   const [promo, setPromo] = useState("");
-  const [promoApplied, setPromoApplied] = useState(false);
+  const [promoRate, setPromoRate] = useState(0);
   const [promoError, setPromoError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -87,17 +87,25 @@ function CheckoutPage() {
     if (!name && defaultName) setName(defaultName);
   }, [defaultName, name]);
 
-  const discount = promoApplied ? Math.round(subtotal * 0.05) : 0;
+  const discount = Math.round(subtotal * promoRate);
   const total = subtotal - discount;
+  const promoApplied = promoRate > 0;
 
   const applyPromo = () => {
-    if (promo.trim().toUpperCase() === PROMO_CODE) {
-      setPromoApplied(true);
-      setPromoError(null);
-    } else {
-      setPromoApplied(false);
+    const code = promo.trim().toUpperCase();
+    const rule = PROMO_RULES[code];
+    if (!rule) {
+      setPromoRate(0);
       setPromoError(t("promo_invalid"));
+      return;
     }
+    if (rule.minSubtotal && subtotal < rule.minSubtotal) {
+      setPromoRate(0);
+      setPromoError(`Promokod ${formatSom(rule.minSubtotal)} dan yuqori buyurtma uchun`);
+      return;
+    }
+    setPromoRate(rule.rate);
+    setPromoError(null);
   };
 
   const submit = async () => {
