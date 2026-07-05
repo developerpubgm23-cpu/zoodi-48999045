@@ -303,24 +303,28 @@ function CheckoutPage() {
 
         <Section title={t("delivery_method_label")}>
           <div className="grid grid-cols-2 gap-2">
-            <OptionPill active={delivery === "courier"} onClick={() => setDelivery("courier")} icon="local_shipping">
-              {t("courier")}
-            </OptionPill>
-            <OptionPill active={delivery === "self_pickup"} onClick={() => setDelivery("self_pickup")} icon="storefront">
-              {t("self_pickup")}
-            </OptionPill>
+            <LogoPill
+              active={delivery === "bts"}
+              onClick={() => setDelivery("bts")}
+              logo={assetUrl(btsLogo.url)}
+              label="BTS"
+            />
+            <LogoPill
+              active={delivery === "uzpost"}
+              onClick={() => setDelivery("uzpost")}
+              logo={assetUrl(uzpostLogo.url)}
+              label="UZPOST"
+            />
           </div>
-          {delivery === "courier" && (
-            <Field label={t("delivery_address")} error={errors.address}>
-              <input
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                maxLength={200}
-                className={fieldCls(!!errors.address)}
-                placeholder={t("address_hint")}
-              />
-            </Field>
-          )}
+          <Field label={t("delivery_address")} error={errors.address}>
+            <input
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              maxLength={200}
+              className={fieldCls(!!errors.address)}
+              placeholder={t("address_hint")}
+            />
+          </Field>
           <div className="space-y-2">
             <p className="font-label-lg text-label-lg text-on-surface-variant">{t("delivery_time_label")}</p>
             <div className="grid grid-cols-3 gap-2">
@@ -333,9 +337,9 @@ function CheckoutPage() {
 
         <Section title={t("payment_method")}>
           <div className="grid grid-cols-3 gap-2">
-            <OptionPill active={payment === "click"} onClick={() => setPayment("click")} icon="credit_card">{t("click_pay")}</OptionPill>
-            <OptionPill active={payment === "payme"} onClick={() => setPayment("payme")} icon="credit_card">{t("payme_pay")}</OptionPill>
-            <OptionPill active={payment === "cash"} onClick={() => setPayment("cash")} icon="payments">{t("cash")}</OptionPill>
+            <LogoPill active={payment === "click"} onClick={() => setPayment("click")} logo={assetUrl(clickLogo.url)} label={t("click_pay")} />
+            <LogoPill active={payment === "payme"} onClick={() => setPayment("payme")} logo={assetUrl(paymeLogo.url)} label={t("payme_pay")} />
+            <LogoPill active={payment === "cash"} onClick={() => setPayment("cash")} logo={assetUrl(cashLogo.url)} label={t("cash")} />
           </div>
         </Section>
 
@@ -343,7 +347,7 @@ function CheckoutPage() {
           <div className="flex gap-2">
             <input
               value={promo}
-              onChange={(e) => { setPromo(e.target.value); setPromoApplied(false); setPromoError(null); }}
+              onChange={(e) => { setPromo(e.target.value); setPromoRate(0); setPromoError(null); }}
               maxLength={20}
               className={fieldCls(!!promoError)}
               placeholder={t("promo_placeholder")}
