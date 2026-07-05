@@ -4,7 +4,7 @@ import { ADMIN_TELEGRAM_ID } from "./app-config";
 
 export type OrderStatus = "pending" | "paid" | "processing" | "shipped" | "delivered" | "cancelled";
 export type PaymentMethod = "cash" | "click" | "payme";
-export type DeliveryMethod = "courier" | "self_pickup";
+export type DeliveryMethod = "courier" | "self_pickup" | "bts" | "uzpost";
 export type OrderPriority = "normal" | "urgent";
 
 export interface OrderItem {
