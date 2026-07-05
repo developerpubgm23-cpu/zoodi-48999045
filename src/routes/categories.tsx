@@ -16,6 +16,7 @@ const CAT_LABEL_KEYS: Record<CategoryId, TKey> = {
   tshirts: "cat_tshirts",
   shirts: "cat_shirts",
   shoes: "cat_shoes",
+  caps: "cat_caps",
 };
 
 export const Route = createFileRoute("/categories")({

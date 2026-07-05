@@ -20,6 +20,10 @@ import fashionWhiteOrange from "@/assets/fashion-sneaker-white-orange.png.asset.
 import stripedBlack from "@/assets/striped-shirt-black.jpeg.asset.json";
 import stripedWhite from "@/assets/striped-shirt-white.jpeg.asset.json";
 import stripedGreen from "@/assets/striped-shirt-green.jpeg.asset.json";
+import brooklynCream from "@/assets/Brooklyn_kepkasi_oq_rangsiz.jpeg.asset.json";
+import brooklynBlack from "@/assets/Brooklyn_kepkasi_qora.jpeg.asset.json";
+import brooklynBlue from "@/assets/Brooklyn_kepkasi_kok.jpeg.asset.json";
+import brooklynKhaki from "@/assets/Brooklyn_kepkasi_xaki.jpeg.asset.json";
 import { assetUrl } from "@/lib/asset-url";
 
 export type ProductBadge = "new" | "sale" | "hot" | "original" | "premium" | "cashback";
@@ -62,6 +66,7 @@ export const CATEGORIES = [
   { id: "tshirts", label: "Futbolkalar" },
   { id: "shirts", label: "Ko'ylaklar" },
   { id: "shoes", label: "Krossofkalar" },
+  { id: "caps", label: "Kepkalar" },
 ] as const;
 
 export type CategoryId = (typeof CATEGORIES)[number]["id"];
@@ -286,6 +291,34 @@ export const PRODUCTS: Product[] = [
     reviews: 63,
     inStock: true,
     cardStyle: "cover",
+    bundledPromoCount: 1,
+  },
+  {
+    id: "brooklyn-cap",
+    title: "Brooklyn kepkasi",
+    category: "caps",
+    price: 89_990,
+    badges: ["new", "cashback"],
+    images: [u(brooklynCream.url), u(brooklynBlack.url), u(brooklynBlue.url), u(brooklynKhaki.url)],
+    colors: [
+      { name: "Oq rangsiz", hex: "#EDE5D3", image: u(brooklynCream.url), stock: 10 },
+      { name: "Qora", hex: "#111111", image: u(brooklynBlack.url), stock: 10 },
+      { name: "Ko'k", hex: "#1E2A55", image: u(brooklynBlue.url), stock: 10 },
+      { name: "Xaki", hex: "#B49770", image: u(brooklynKhaki.url), stock: 10 },
+    ],
+    sizes: ["One Size"],
+    description:
+      "BROOKLYN EST 1631 kashta bilan klassik beysbolka. Regulyator to'qali, 100% paxta. Har bir mahsulotda 2% keshbek promokodi.",
+    specs: [
+      { label: "Mato", value: "100% paxta" },
+      { label: "Ranglar", value: "4 xil rang" },
+      { label: "O'lcham", value: "Universal (regulyator)", highlight: true },
+      { label: "Kashta", value: "BROOKLYN EST 1631" },
+    ],
+    rating: 4.9,
+    reviews: 51,
+    inStock: true,
+    cardStyle: "contain-light",
     bundledPromoCount: 1,
   },
 ];

@@ -4,7 +4,7 @@ import { ADMIN_TELEGRAM_ID } from "./app-config";
 
 export type OrderStatus = "pending" | "paid" | "processing" | "shipped" | "delivered" | "cancelled";
 export type PaymentMethod = "cash" | "click" | "payme";
-export type DeliveryMethod = "courier" | "self_pickup";
+export type DeliveryMethod = "courier" | "self_pickup" | "bts" | "uzpost";
 export type OrderPriority = "normal" | "urgent";
 
 export interface OrderItem {
@@ -62,7 +62,7 @@ export type CreateOrderInput = Omit<
 
 const STATUSES: OrderStatus[] = ["pending", "paid", "processing", "shipped", "delivered", "cancelled"];
 const PAYMENT_METHODS: PaymentMethod[] = ["cash", "click", "payme"];
-const DELIVERY_METHODS: DeliveryMethod[] = ["courier", "self_pickup"];
+const DELIVERY_METHODS: DeliveryMethod[] = ["courier", "self_pickup", "bts", "uzpost"];
 const PRIORITIES: OrderPriority[] = ["normal", "urgent"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -132,8 +132,13 @@ async function verifyAdmin(initData: string) {
   return user.id;
 }
 
-const PROMO_CODES: Record<string, number> = {
-  ZOODI5: 0.05,
+interface PromoRule {
+  rate: number;
+  minSubtotal?: number;
+}
+const PROMO_CODES: Record<string, PromoRule> = {
+  ZOODI5: { rate: 0.05 },
+  ZOODI3: { rate: 0.03, minSubtotal: 100_000 },
 };
 
 export const createOrder = createServerFn({ method: "POST" })
@@ -174,7 +179,9 @@ export const createOrder = createServerFn({ method: "POST" })
 
     // Server-side promo validation.
     const promoCode = (data as { promo_code?: string }).promo_code?.trim().toUpperCase();
-    const discountRate = promoCode && PROMO_CODES[promoCode] ? PROMO_CODES[promoCode] : 0;
+    const rule = promoCode ? PROMO_CODES[promoCode] : undefined;
+    const eligible = rule && (!rule.minSubtotal || subtotal >= rule.minSubtotal);
+    const discountRate = eligible && rule ? rule.rate : 0;
     const discount = Math.round(subtotal * discountRate);
     const total = subtotal - discount;
 

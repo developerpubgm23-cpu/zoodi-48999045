@@ -13,6 +13,12 @@ import { cn } from "@/lib/utils";
 import { useTelegramUser, useTelegramInitData, openExternal } from "@/lib/telegram";
 import { createOrder, setOrderPayment, type PaymentMethod, type DeliveryMethod } from "@/lib/orders";
 import { createInpayInvoice } from "@/lib/inpay.functions";
+import btsLogo from "@/assets/BTS_POCHTA_LOGO.jpeg.asset.json";
+import uzpostLogo from "@/assets/UZPOST_LOGO.jpeg.asset.json";
+import clickLogo from "@/assets/Click_LOGO.jpeg.asset.json";
+import paymeLogo from "@/assets/PayMe_LOGO.jpeg.asset.json";
+import cashLogo from "@/assets/Cash_LOGO.jpeg.asset.json";
+import { assetUrl } from "@/lib/asset-url";
 
 const searchSchema = z.object({
   productId: fallback(z.string().optional(), undefined),
@@ -28,7 +34,10 @@ export const Route = createFileRoute("/checkout")({
 
 type DeliveryTime = "morning" | "afternoon" | "evening";
 
-const PROMO_CODE = "ZOODI5";
+const PROMO_RULES: Record<string, { rate: number; minSubtotal?: number }> = {
+  ZOODI5: { rate: 0.05 },
+  ZOODI3: { rate: 0.03, minSubtotal: 100_000 },
+};
 
 function CheckoutPage() {
   const t = useT();
@@ -64,11 +73,11 @@ function CheckoutPage() {
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [comment, setComment] = useState("");
-  const [delivery, setDelivery] = useState<DeliveryMethod>("courier");
+  const [delivery, setDelivery] = useState<DeliveryMethod>("bts");
   const [time, setTime] = useState<DeliveryTime>("afternoon");
   const [payment, setPayment] = useState<PaymentMethod>("click");
   const [promo, setPromo] = useState("");
-  const [promoApplied, setPromoApplied] = useState(false);
+  const [promoRate, setPromoRate] = useState(0);
   const [promoError, setPromoError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
@@ -78,17 +87,25 @@ function CheckoutPage() {
     if (!name && defaultName) setName(defaultName);
   }, [defaultName, name]);
 
-  const discount = promoApplied ? Math.round(subtotal * 0.05) : 0;
+  const discount = Math.round(subtotal * promoRate);
   const total = subtotal - discount;
+  const promoApplied = promoRate > 0;
 
   const applyPromo = () => {
-    if (promo.trim().toUpperCase() === PROMO_CODE) {
-      setPromoApplied(true);
-      setPromoError(null);
-    } else {
-      setPromoApplied(false);
+    const code = promo.trim().toUpperCase();
+    const rule = PROMO_RULES[code];
+    if (!rule) {
+      setPromoRate(0);
       setPromoError(t("promo_invalid"));
+      return;
     }
+    if (rule.minSubtotal && subtotal < rule.minSubtotal) {
+      setPromoRate(0);
+      setPromoError(`Promokod ${formatSom(rule.minSubtotal)} dan yuqori buyurtma uchun`);
+      return;
+    }
+    setPromoRate(rule.rate);
+    setPromoError(null);
   };
 
   const submit = async () => {
@@ -96,7 +113,7 @@ function CheckoutPage() {
     if (!name.trim()) next.name = t("field_required");
     if (!phone.trim()) next.phone = t("field_required");
     else if (phone.replace(/\D/g, "").length < 9) next.phone = t("invalid_phone");
-    if (delivery === "courier" && !address.trim()) next.address = t("field_required");
+    if (!address.trim()) next.address = t("field_required");
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
@@ -286,24 +303,28 @@ function CheckoutPage() {
 
         <Section title={t("delivery_method_label")}>
           <div className="grid grid-cols-2 gap-2">
-            <OptionPill active={delivery === "courier"} onClick={() => setDelivery("courier")} icon="local_shipping">
-              {t("courier")}
-            </OptionPill>
-            <OptionPill active={delivery === "self_pickup"} onClick={() => setDelivery("self_pickup")} icon="storefront">
-              {t("self_pickup")}
-            </OptionPill>
+            <LogoPill
+              active={delivery === "bts"}
+              onClick={() => setDelivery("bts")}
+              logo={assetUrl(btsLogo.url)}
+              label="BTS"
+            />
+            <LogoPill
+              active={delivery === "uzpost"}
+              onClick={() => setDelivery("uzpost")}
+              logo={assetUrl(uzpostLogo.url)}
+              label="UZPOST"
+            />
           </div>
-          {delivery === "courier" && (
-            <Field label={t("delivery_address")} error={errors.address}>
-              <input
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                maxLength={200}
-                className={fieldCls(!!errors.address)}
-                placeholder={t("address_hint")}
-              />
-            </Field>
-          )}
+          <Field label={t("delivery_address")} error={errors.address}>
+            <input
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              maxLength={200}
+              className={fieldCls(!!errors.address)}
+              placeholder={t("address_hint")}
+            />
+          </Field>
           <div className="space-y-2">
             <p className="font-label-lg text-label-lg text-on-surface-variant">{t("delivery_time_label")}</p>
             <div className="grid grid-cols-3 gap-2">
@@ -316,9 +337,9 @@ function CheckoutPage() {
 
         <Section title={t("payment_method")}>
           <div className="grid grid-cols-3 gap-2">
-            <OptionPill active={payment === "click"} onClick={() => setPayment("click")} icon="credit_card">{t("click_pay")}</OptionPill>
-            <OptionPill active={payment === "payme"} onClick={() => setPayment("payme")} icon="credit_card">{t("payme_pay")}</OptionPill>
-            <OptionPill active={payment === "cash"} onClick={() => setPayment("cash")} icon="payments">{t("cash")}</OptionPill>
+            <LogoPill active={payment === "click"} onClick={() => setPayment("click")} logo={assetUrl(clickLogo.url)} label={t("click_pay")} />
+            <LogoPill active={payment === "payme"} onClick={() => setPayment("payme")} logo={assetUrl(paymeLogo.url)} label={t("payme_pay")} />
+            <LogoPill active={payment === "cash"} onClick={() => setPayment("cash")} logo={assetUrl(cashLogo.url)} label={t("cash")} />
           </div>
         </Section>
 
@@ -326,7 +347,7 @@ function CheckoutPage() {
           <div className="flex gap-2">
             <input
               value={promo}
-              onChange={(e) => { setPromo(e.target.value); setPromoApplied(false); setPromoError(null); }}
+              onChange={(e) => { setPromo(e.target.value); setPromoRate(0); setPromoError(null); }}
               maxLength={20}
               className={fieldCls(!!promoError)}
               placeholder={t("promo_placeholder")}
@@ -441,5 +462,27 @@ function Row({ label, value, valueClass }: { label: string; value: string; value
       <span className="font-body-md text-body-md text-on-surface-variant">{label}</span>
       <span className={cn("font-body-md text-body-md text-on-surface", valueClass)}>{value}</span>
     </div>
+  );
+}
+
+function LogoPill({
+  active, onClick, logo, label,
+}: {
+  active: boolean; onClick: () => void; logo: string; label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors active:scale-95",
+        active
+          ? "border-primary bg-primary/10 text-on-surface ring-2 ring-primary"
+          : "border-outline-variant bg-surface-container-low text-on-surface",
+      )}
+    >
+      <img src={logo} alt={label} className="h-5 w-5 rounded object-cover" />
+      <span>{label}</span>
+    </button>
   );
 }
