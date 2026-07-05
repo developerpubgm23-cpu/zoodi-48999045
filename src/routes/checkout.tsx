@@ -34,7 +34,10 @@ export const Route = createFileRoute("/checkout")({
 
 type DeliveryTime = "morning" | "afternoon" | "evening";
 
-const PROMO_CODE = "ZOODI5";
+const PROMO_RULES: Record<string, { rate: number; minSubtotal?: number }> = {
+  ZOODI5: { rate: 0.05 },
+  ZOODI3: { rate: 0.03, minSubtotal: 100_000 },
+};
 
 function CheckoutPage() {
   const t = useT();
