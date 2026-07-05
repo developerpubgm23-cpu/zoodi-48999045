@@ -20,6 +20,10 @@ import fashionWhiteOrange from "@/assets/fashion-sneaker-white-orange.png.asset.
 import stripedBlack from "@/assets/striped-shirt-black.jpeg.asset.json";
 import stripedWhite from "@/assets/striped-shirt-white.jpeg.asset.json";
 import stripedGreen from "@/assets/striped-shirt-green.jpeg.asset.json";
+import brooklynCream from "@/assets/Brooklyn_kepkasi_oq_rangsiz.jpeg.asset.json";
+import brooklynBlack from "@/assets/Brooklyn_kepkasi_qora.jpeg.asset.json";
+import brooklynBlue from "@/assets/Brooklyn_kepkasi_kok.jpeg.asset.json";
+import brooklynKhaki from "@/assets/Brooklyn_kepkasi_xaki.jpeg.asset.json";
 import { assetUrl } from "@/lib/asset-url";
 
 export type ProductBadge = "new" | "sale" | "hot" | "original" | "premium" | "cashback";
