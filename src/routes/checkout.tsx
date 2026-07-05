@@ -464,3 +464,25 @@ function Row({ label, value, valueClass }: { label: string; value: string; value
     </div>
   );
 }
+
+function LogoPill({
+  active, onClick, logo, label,
+}: {
+  active: boolean; onClick: () => void; logo: string; label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-colors active:scale-95",
+        active
+          ? "border-primary bg-primary/10 text-on-surface ring-2 ring-primary"
+          : "border-outline-variant bg-surface-container-low text-on-surface",
+      )}
+    >
+      <img src={logo} alt={label} className="h-5 w-5 rounded object-cover" />
+      <span>{label}</span>
+    </button>
+  );
+}
