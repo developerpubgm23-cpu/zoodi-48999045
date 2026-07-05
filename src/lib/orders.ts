@@ -62,7 +62,7 @@ export type CreateOrderInput = Omit<
 
 const STATUSES: OrderStatus[] = ["pending", "paid", "processing", "shipped", "delivered", "cancelled"];
 const PAYMENT_METHODS: PaymentMethod[] = ["cash", "click", "payme"];
-const DELIVERY_METHODS: DeliveryMethod[] = ["courier", "self_pickup"];
+const DELIVERY_METHODS: DeliveryMethod[] = ["courier", "self_pickup", "bts", "uzpost"];
 const PRIORITIES: OrderPriority[] = ["normal", "urgent"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
