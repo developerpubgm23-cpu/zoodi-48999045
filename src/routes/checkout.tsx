@@ -13,6 +13,12 @@ import { cn } from "@/lib/utils";
 import { useTelegramUser, useTelegramInitData, openExternal } from "@/lib/telegram";
 import { createOrder, setOrderPayment, type PaymentMethod, type DeliveryMethod } from "@/lib/orders";
 import { createInpayInvoice } from "@/lib/inpay.functions";
+import btsLogo from "@/assets/BTS_POCHTA_LOGO.jpeg.asset.json";
+import uzpostLogo from "@/assets/UZPOST_LOGO.jpeg.asset.json";
+import clickLogo from "@/assets/Click_LOGO.jpeg.asset.json";
+import paymeLogo from "@/assets/PayMe_LOGO.jpeg.asset.json";
+import cashLogo from "@/assets/Cash_LOGO.jpeg.asset.json";
+import { assetUrl } from "@/lib/asset-url";
 
 const searchSchema = z.object({
   productId: fallback(z.string().optional(), undefined),
