@@ -293,6 +293,34 @@ export const PRODUCTS: Product[] = [
     cardStyle: "cover",
     bundledPromoCount: 1,
   },
+  {
+    id: "brooklyn-cap",
+    title: "Brooklyn kepkasi",
+    category: "caps",
+    price: 89_990,
+    badges: ["new", "cashback"],
+    images: [u(brooklynCream.url), u(brooklynBlack.url), u(brooklynBlue.url), u(brooklynKhaki.url)],
+    colors: [
+      { name: "Oq rangsiz", hex: "#EDE5D3", image: u(brooklynCream.url), stock: 10 },
+      { name: "Qora", hex: "#111111", image: u(brooklynBlack.url), stock: 10 },
+      { name: "Ko'k", hex: "#1E2A55", image: u(brooklynBlue.url), stock: 10 },
+      { name: "Xaki", hex: "#B49770", image: u(brooklynKhaki.url), stock: 10 },
+    ],
+    sizes: ["One Size"],
+    description:
+      "BROOKLYN EST 1631 kashta bilan klassik beysbolka. Regulyator to'qali, 100% paxta. Har bir mahsulotda 2% keshbek promokodi.",
+    specs: [
+      { label: "Mato", value: "100% paxta" },
+      { label: "Ranglar", value: "4 xil rang" },
+      { label: "O'lcham", value: "Universal (regulyator)", highlight: true },
+      { label: "Kashta", value: "BROOKLYN EST 1631" },
+    ],
+    rating: 4.9,
+    reviews: 51,
+    inStock: true,
+    cardStyle: "contain-light",
+    bundledPromoCount: 1,
+  },
 ];
 
 export function getProduct(id: string): Product | undefined {
