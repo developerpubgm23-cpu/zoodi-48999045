@@ -113,7 +113,7 @@ function CheckoutPage() {
     if (!name.trim()) next.name = t("field_required");
     if (!phone.trim()) next.phone = t("field_required");
     else if (phone.replace(/\D/g, "").length < 9) next.phone = t("invalid_phone");
-    if (delivery === "courier" && !address.trim()) next.address = t("field_required");
+    if (!address.trim()) next.address = t("field_required");
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
