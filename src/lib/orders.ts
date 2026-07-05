@@ -132,8 +132,13 @@ async function verifyAdmin(initData: string) {
   return user.id;
 }
 
-const PROMO_CODES: Record<string, number> = {
-  ZOODI5: 0.05,
+interface PromoRule {
+  rate: number;
+  minSubtotal?: number;
+}
+const PROMO_CODES: Record<string, PromoRule> = {
+  ZOODI5: { rate: 0.05 },
+  ZOODI3: { rate: 0.03, minSubtotal: 100_000 },
 };
 
 export const createOrder = createServerFn({ method: "POST" })
@@ -174,7 +179,9 @@ export const createOrder = createServerFn({ method: "POST" })
 
     // Server-side promo validation.
     const promoCode = (data as { promo_code?: string }).promo_code?.trim().toUpperCase();
-    const discountRate = promoCode && PROMO_CODES[promoCode] ? PROMO_CODES[promoCode] : 0;
+    const rule = promoCode ? PROMO_CODES[promoCode] : undefined;
+    const eligible = rule && (!rule.minSubtotal || subtotal >= rule.minSubtotal);
+    const discountRate = eligible && rule ? rule.rate : 0;
     const discount = Math.round(subtotal * discountRate);
     const total = subtotal - discount;
 
