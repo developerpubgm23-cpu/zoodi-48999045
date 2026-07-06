@@ -25,6 +25,7 @@ const dict = {
     cat_shirts: "Ko'ylaklar",
     cat_shoes: "Krossofkalar",
     cat_caps: "Kepkalar",
+    cat_bags: "Sumkalar",
     categories: "Kategoriyalar",
     products_count: "ta mahsulot",
     // banners
@@ -211,6 +212,7 @@ const dict = {
     cat_shirts: "Рубашки",
     cat_shoes: "Кроссовки",
     cat_caps: "Кепки",
+    cat_bags: "Сумки",
     categories: "Категории",
     products_count: "товаров",
     banner_men: "МУЖСКАЯ ОДЕЖДА",
@@ -385,6 +387,7 @@ const dict = {
     cat_shirts: "Shirts",
     cat_shoes: "Sneakers",
     cat_caps: "Caps",
+    cat_bags: "Bags",
     categories: "Categories",
     products_count: "items",
     banner_men: "MEN'S COLLECTION",

@@ -24,6 +24,15 @@ import brooklynCream from "@/assets/Brooklyn_kepkasi_oq_rangsiz.jpeg.asset.json"
 import brooklynBlack from "@/assets/Brooklyn_kepkasi_qora.jpeg.asset.json";
 import brooklynBlue from "@/assets/Brooklyn_kepkasi_kok.jpeg.asset.json";
 import brooklynKhaki from "@/assets/Brooklyn_kepkasi_xaki.jpeg.asset.json";
+import crossbodyBlack from "@/assets/crossbody_black.jpeg.asset.json";
+import crossbodyBrown from "@/assets/crossbody_brown.jpeg.asset.json";
+import poloBlue from "@/assets/polo_blue.jpeg.asset.json";
+import poloBlack from "@/assets/polo_black.jpeg.asset.json";
+import poloWhite from "@/assets/polo_white.jpeg.asset.json";
+import poloKhaki from "@/assets/polo_khaki.jpeg.asset.json";
+import poloGray from "@/assets/polo_gray.jpeg.asset.json";
+import spacexBlue from "@/assets/spacex_blue.jpeg.asset.json";
+import spacexYellow from "@/assets/spacex_yellow.jpeg.asset.json";
 import { assetUrl } from "@/lib/asset-url";
 
 export type ProductBadge = "new" | "sale" | "hot" | "original" | "premium" | "cashback";
@@ -67,6 +76,7 @@ export const CATEGORIES = [
   { id: "shirts", label: "Ko'ylaklar" },
   { id: "shoes", label: "Krossofkalar" },
   { id: "caps", label: "Kepkalar" },
+  { id: "bags", label: "Sumkalar" },
 ] as const;
 
 export type CategoryId = (typeof CATEGORIES)[number]["id"];
@@ -297,7 +307,7 @@ export const PRODUCTS: Product[] = [
     id: "brooklyn-cap",
     title: "Brooklyn kepkasi",
     category: "caps",
-    price: 89_990,
+    price: 36_990,
     badges: ["new", "cashback"],
     images: [u(brooklynCream.url), u(brooklynBlack.url), u(brooklynBlue.url), u(brooklynKhaki.url)],
     colors: [
@@ -317,6 +327,87 @@ export const PRODUCTS: Product[] = [
     ],
     rating: 4.9,
     reviews: 51,
+    inStock: true,
+    cardStyle: "contain-light",
+    bundledPromoCount: 1,
+  },
+  {
+    id: "crossbody-waterproof",
+    title: "Crossbody suv o'tqazmaydigan erkaklar sumkasi",
+    category: "bags",
+    price: 108_990,
+    badges: ["premium", "cashback"],
+    images: [u(crossbodyBlack.url), u(crossbodyBrown.url)],
+    colors: [
+      { name: "Qora", hex: "#111111", image: u(crossbodyBlack.url), stock: 10 },
+      { name: "Jigarrang", hex: "#5C3A21", image: u(crossbodyBrown.url), stock: 10 },
+    ],
+    sizes: ["One Size"],
+    description:
+      "LYXD crossbody suv o'tqazmaydigan erkaklar sumkasi. Bardoshli oxford mato, ko'p bo'limli, sozlanadigan lyamka.",
+    specs: [
+      { label: "Mato", value: "Suv o'tqazmaydigan oxford" },
+      { label: "Ranglar", value: "Qora, Jigarrang" },
+      { label: "O'lcham", value: "Universal", highlight: true },
+      { label: "Bo'limlar", value: "Ko'p bo'limli" },
+    ],
+    rating: 4.85,
+    reviews: 37,
+    inStock: true,
+    cardStyle: "contain-light",
+    bundledPromoCount: 1,
+  },
+  {
+    id: "polo-tshirt",
+    title: "POLO erkaklar futbolkasi",
+    category: "tshirts",
+    price: 109_990,
+    badges: ["premium", "cashback"],
+    images: [u(poloBlack.url), u(poloWhite.url), u(poloBlue.url), u(poloKhaki.url), u(poloGray.url)],
+    colors: [
+      { name: "Qora", hex: "#111111", image: u(poloBlack.url), stock: 25 },
+      { name: "Oq", hex: "#FFFFFF", image: u(poloWhite.url), stock: 25 },
+      { name: "Ko'k", hex: "#9AB4C4", image: u(poloBlue.url), stock: 25 },
+      { name: "Xaki", hex: "#C9B79A", image: u(poloKhaki.url), stock: 25 },
+      { name: "To'q kulrang", hex: "#5A5A5A", image: u(poloGray.url), stock: 25 },
+    ],
+    sizes: ["M", "L", "XL", "XXL", "XXXL", "4XL"],
+    description:
+      "POLO Fashion erkaklar futbolkasi kashta logotip bilan. Yumshoq va sifatli paxta. Har bir qutida keshbek promokodi.",
+    specs: [
+      { label: "Mato", value: "100% paxta" },
+      { label: "Ranglar", value: "5 xil rang" },
+      { label: "O'lchamlar", value: "M — 4XL", highlight: true },
+      { label: "Logotip", value: "Kashta" },
+    ],
+    rating: 4.9,
+    reviews: 112,
+    inStock: true,
+    cardStyle: "cover",
+    bundledPromoCount: 1,
+  },
+  {
+    id: "spacex-cap",
+    title: "SpaceX kepkasi",
+    category: "caps",
+    price: 63_990,
+    badges: ["new", "cashback"],
+    images: [u(spacexBlue.url), u(spacexYellow.url)],
+    colors: [
+      { name: "Och ko'k", hex: "#1E62D0", image: u(spacexBlue.url), stock: 20 },
+      { name: "Sariq", hex: "#F5C518", image: u(spacexYellow.url), stock: 20 },
+    ],
+    sizes: ["One Size"],
+    description:
+      "SpaceX — Space Exploration Technologies logotipi bilan sport kepkasi. Regulyator to'qali, 100% paxta.",
+    specs: [
+      { label: "Mato", value: "100% paxta" },
+      { label: "Ranglar", value: "Och ko'k, Sariq" },
+      { label: "O'lcham", value: "Universal (sozlanadi)", highlight: true },
+      { label: "Print", value: "SpaceX logotip" },
+    ],
+    rating: 4.8,
+    reviews: 28,
     inStock: true,
     cardStyle: "contain-light",
     bundledPromoCount: 1,

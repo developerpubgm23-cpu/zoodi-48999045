@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
-import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { zodValidator } from "@tanstack/zod-adapter";
 import { useServerFn } from "@tanstack/react-start";
 import { PageShell } from "@/components/zoodi/PageShell";
 import { Icon } from "@/components/zoodi/Icon";
@@ -21,9 +21,9 @@ import cashLogo from "@/assets/Cash_LOGO.jpeg.asset.json";
 import { assetUrl } from "@/lib/asset-url";
 
 const searchSchema = z.object({
-  productId: fallback(z.string().optional(), undefined),
-  size: fallback(z.string().optional(), undefined),
-  color: fallback(z.string().optional(), undefined),
+  productId: z.string().optional(),
+  size: z.string().optional(),
+  color: z.string().optional(),
 });
 
 export const Route = createFileRoute("/checkout")({
@@ -32,7 +32,7 @@ export const Route = createFileRoute("/checkout")({
   component: CheckoutPage,
 });
 
-type DeliveryTime = "morning" | "afternoon" | "evening";
+
 
 const PROMO_RULES: Record<string, { rate: number; minSubtotal?: number }> = {
   ZOODI5: { rate: 0.05 },
@@ -74,7 +74,7 @@ function CheckoutPage() {
   const [address, setAddress] = useState("");
   const [comment, setComment] = useState("");
   const [delivery, setDelivery] = useState<DeliveryMethod>("bts");
-  const [time, setTime] = useState<DeliveryTime>("afternoon");
+  
   const [payment, setPayment] = useState<PaymentMethod>("click");
   const [promo, setPromo] = useState("");
   const [promoRate, setPromoRate] = useState(0);
@@ -134,7 +134,7 @@ function CheckoutPage() {
           address: address.trim(),
           comment: comment.trim(),
           delivery_method: delivery,
-          delivery_time: time,
+          delivery_time: "",
           payment_method: payment,
           items: items.map(({ product, quantity }) => {
             const colorObj = color
@@ -325,15 +325,8 @@ function CheckoutPage() {
               placeholder={t("address_hint")}
             />
           </Field>
-          <div className="space-y-2">
-            <p className="font-label-lg text-label-lg text-on-surface-variant">{t("delivery_time_label")}</p>
-            <div className="grid grid-cols-3 gap-2">
-              <OptionPill active={time === "morning"} onClick={() => setTime("morning")}>{t("time_morning")}</OptionPill>
-              <OptionPill active={time === "afternoon"} onClick={() => setTime("afternoon")}>{t("time_afternoon")}</OptionPill>
-              <OptionPill active={time === "evening"} onClick={() => setTime("evening")}>{t("time_evening")}</OptionPill>
-            </div>
-          </div>
         </Section>
+
 
         <Section title={t("payment_method")}>
           <div className="grid grid-cols-3 gap-2">
