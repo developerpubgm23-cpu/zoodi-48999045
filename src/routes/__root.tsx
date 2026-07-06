@@ -157,6 +157,19 @@ function RootComponent() {
       const tryInit = () => {
         if (typeof window !== "undefined" && window.Telegram?.WebApp) {
           initTelegram();
+          // Handle mini-app deep link (?startapp=product_<id>)
+          try {
+            const wa = window.Telegram.WebApp as unknown as {
+              initDataUnsafe?: { start_param?: string };
+            };
+            const sp = wa.initDataUnsafe?.start_param;
+            if (sp && sp.startsWith("product_")) {
+              const id = sp.slice("product_".length);
+              if (id && !window.location.pathname.startsWith(`/product/${id}`)) {
+                window.history.replaceState({}, "", `/product/${id}`);
+              }
+            }
+          } catch {}
         } else {
           setTimeout(tryInit, 100);
         }

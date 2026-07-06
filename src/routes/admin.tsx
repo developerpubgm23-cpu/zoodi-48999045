@@ -8,6 +8,9 @@ import { useT, type TKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useTelegramUser, useTelegramInitData, isAdmin } from "@/lib/telegram";
 import { verifyTelegramInitData } from "@/lib/telegram-auth.functions";
+import { postProductToChannel } from "@/lib/products.functions";
+import { PRODUCTS, type Product } from "@/lib/products";
+import { productMiniAppUrl } from "@/lib/app-config";
 import {
   listAllOrders,
   updateOrderAdmin,
@@ -129,49 +132,154 @@ function AdminPage() {
   if (serverAdmin === null) return <StateScreen title={t("admin_panel")} text={t("loading")} />;
   if (serverAdmin === false) return <StateScreen title={t("admin_panel")} icon="lock" text="Verification failed" />;
 
+  const [tab, setTab] = useState<"orders" | "products">("orders");
+
   return (
     <PageShell topVariant="back" topTitle={t("admin_panel")}>
       <div className="space-y-stack-lg px-margin-main py-stack-md">
-        <section className="grid grid-cols-2 gap-2">
-          <Stat icon="receipt_long" label={t("all_orders")} value={stats.all} />
-          <Stat icon="today" label={t("today_orders")} value={stats.today} />
-          <Stat icon="payments" label={t("revenue")} value={formatSom(stats.revenue)} />
-          <Stat icon="priority_high" label={t("urgent")} value={stats.urgent} />
-        </section>
 
-        <label className="relative block">
-          <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t("search_orders")}
-            className="w-full rounded-xl border border-outline-variant bg-pure-white py-3 pl-11 pr-4 text-sm text-on-surface focus:border-primary focus:outline-none"
-          />
-        </label>
-
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-2">
-          <FilterPill active={filter === "all"} onClick={() => setFilter("all")}>{t("all")}</FilterPill>
-          {STATUSES.map((status) => (
-            <FilterPill key={status} active={filter === status} onClick={() => setFilter(status)}>
-              {t(STATUS_LABEL_KEYS[status])}
-            </FilterPill>
-          ))}
+        <div className="flex gap-2">
+          <TabPill active={tab === "orders"} onClick={() => setTab("orders")} icon="receipt_long">
+            Buyurtmalar
+          </TabPill>
+          <TabPill active={tab === "products"} onClick={() => setTab("products")} icon="inventory_2">
+            Mahsulotlar
+          </TabPill>
         </div>
 
-        <div className="space-y-3">
-          {filtered.map((order) => (
-            <AdminOrderCard key={order.id} initData={initData} order={order} onSaved={refresh} />
-          ))}
-          {filtered.length === 0 && (
-            <div className="rounded-xl border border-outline-variant bg-pure-white p-8 text-center text-on-surface-variant">
-              {t("no_orders_yet")}
+        {tab === "orders" && (
+          <>
+            <section className="grid grid-cols-2 gap-2">
+              <Stat icon="receipt_long" label={t("all_orders")} value={stats.all} />
+              <Stat icon="today" label={t("today_orders")} value={stats.today} />
+              <Stat icon="payments" label={t("revenue")} value={formatSom(stats.revenue)} />
+              <Stat icon="priority_high" label={t("urgent")} value={stats.urgent} />
+            </section>
+
+            <label className="relative block">
+              <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t("search_orders")}
+                className="w-full rounded-xl border border-outline-variant bg-pure-white py-3 pl-11 pr-4 text-sm text-on-surface focus:border-primary focus:outline-none"
+              />
+            </label>
+
+            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-2">
+              <FilterPill active={filter === "all"} onClick={() => setFilter("all")}>{t("all")}</FilterPill>
+              {STATUSES.map((status) => (
+                <FilterPill key={status} active={filter === status} onClick={() => setFilter(status)}>
+                  {t(STATUS_LABEL_KEYS[status])}
+                </FilterPill>
+              ))}
             </div>
-          )}
-        </div>
+
+            <div className="space-y-3">
+              {filtered.map((order) => (
+                <AdminOrderCard key={order.id} initData={initData} order={order} onSaved={refresh} />
+              ))}
+              {filtered.length === 0 && (
+                <div className="rounded-xl border border-outline-variant bg-pure-white p-8 text-center text-on-surface-variant">
+                  {t("no_orders_yet")}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {tab === "products" && (
+          <div className="space-y-3">
+            {PRODUCTS.map((p) => (
+              <AdminProductCard key={p.id} product={p} initData={initData} />
+            ))}
+          </div>
+        )}
       </div>
     </PageShell>
   );
 }
+
+function TabPill({
+  active, onClick, icon, children,
+}: { active: boolean; onClick: () => void; icon: string; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors active:scale-95",
+        active ? "bg-primary text-on-primary" : "bg-surface-container-high text-on-surface",
+      )}
+    >
+      <Icon name={icon} style={{ fontSize: 18 }} />
+      {children}
+    </button>
+  );
+}
+
+function AdminProductCard({ product, initData }: { product: Product; initData: string }) {
+  const postFn = useServerFn(postProductToChannel);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const url = productMiniAppUrl(product.id);
+
+  const copyUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setStatus("Havola nusxalandi");
+      setTimeout(() => setStatus(null), 2000);
+    } catch {
+      setStatus("Nusxalab bo'lmadi");
+    }
+  };
+
+  const post = async () => {
+    if (!initData) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      await postFn({ data: { initData, productId: product.id } });
+      setStatus("✅ Kanalga yuborildi");
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : "Xatolik");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-outline-variant bg-pure-white p-3 shadow-sm">
+      <div className="flex gap-3">
+        <img src={product.images[0]} alt={product.title} className="h-16 w-16 rounded-lg object-cover" />
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-1 font-bold text-on-surface">{product.title}</p>
+          <p className="text-sm text-primary">{formatSom(product.price)}</p>
+          <p className="mt-1 line-clamp-1 break-all text-xs text-on-surface-variant">{url}</p>
+        </div>
+      </div>
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          onClick={copyUrl}
+          className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-surface-container-high px-3 py-2 text-xs font-semibold text-on-surface active:scale-95"
+        >
+          <Icon name="link" style={{ fontSize: 16 }} /> Havola
+        </button>
+        <button
+          type="button"
+          onClick={post}
+          disabled={busy}
+          className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-on-primary disabled:opacity-50 active:scale-95"
+        >
+          <Icon name="send" style={{ fontSize: 16 }} /> {busy ? "..." : "Kanalga yuborish"}
+        </button>
+      </div>
+      {status && <p className="mt-2 text-center text-xs text-on-surface-variant">{status}</p>}
+    </div>
+  );
+}
+
 
 function StateScreen({ title, text, icon }: { title: string; text: string; icon?: string }) {
   return (
